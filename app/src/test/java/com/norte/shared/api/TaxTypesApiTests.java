@@ -28,7 +28,7 @@ class TaxTypesApiTests extends IntegrationTest {
 
 	@Test
 	void aNewTenantStartsWithTheSpanishRatesAndTheCurrentOneOfEach() throws Exception {
-		mvc.perform(get(PATH).with(userOf(TENANT_A)))
+		mvc.perform(get(PATH).with(userOf(TENANT_A, "ana", "admin")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.items", hasSize(7)))
 			.andExpect(jsonPath("$.items[0].kind").value("vat"))
@@ -42,7 +42,7 @@ class TaxTypesApiTests extends IntegrationTest {
 
 	@Test
 	void createsATypeWithAFuturePeriodAndPicksTheOneInEffectToday() throws Exception {
-		mvc.perform(post(PATH).with(userOf(TENANT_A)).contentType(MediaType.APPLICATION_JSON).content(CANARY))
+		mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin")).contentType(MediaType.APPLICATION_JSON).content(CANARY))
 			.andExpect(status().isCreated())
 			.andExpect(header().exists("Location"))
 			.andExpect(header().string("ETag", "\"0\""))
@@ -53,14 +53,14 @@ class TaxTypesApiTests extends IntegrationTest {
 
 	@Test
 	void updatesNameAndPeriodsWithIfMatchAndMovesTheDefault() throws Exception {
-		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A))
+		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(CANARY)).andReturn().getResponse().getContentAsString(), "$.id");
 
 		String changed = """
 				{"kind": "vat", "name": "IGIC", "isDefault": true, "rates": [
 				  {"validFrom": "2020-01-01", "rate": "7", "equivalenceSurcharge": "0"}]}""";
-		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A))
+		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A, "ana", "admin"))
 			.header("If-Match", "\"0\"")
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(changed))
@@ -69,19 +69,19 @@ class TaxTypesApiTests extends IntegrationTest {
 			.andExpect(jsonPath("$.name").value("IGIC"))
 			.andExpect(jsonPath("$.rates", hasSize(1)))
 			.andExpect(jsonPath("$.isDefault").value(true));
-		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A))
+		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A, "ana", "admin"))
 			.header("If-Match", "\"0\"")
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(changed)).andExpect(status().isPreconditionFailed());
 
 		// Solo hay uno de IVA por defecto: «IVA general» ha dejado de serlo.
-		mvc.perform(get(PATH).with(userOf(TENANT_A)))
+		mvc.perform(get(PATH).with(userOf(TENANT_A, "ana", "admin")))
 			.andExpect(jsonPath("$.items[?(@.kind == 'vat' && @.isDefault == true)].name").value(contains("IGIC")));
 	}
 
 	@Test
 	void invalidTypesAre422WithEveryFieldMarked() throws Exception {
-		mvc.perform(post(PATH).with(userOf(TENANT_A)).contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"kind": "withholding", "name": "iva general", "rates": [
 				  {"validFrom": "2020-01-01", "rate": "150"},
 				  {"validFrom": "2020-01-01", "rate": "15", "equivalenceSurcharge": "1"}]}"""))
@@ -90,10 +90,10 @@ class TaxTypesApiTests extends IntegrationTest {
 					"rates[1].equivalenceSurcharge")))
 			.andExpect(jsonPath("$.errors[0].code").value("tax_type.name.duplicate"));
 
-		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A))
+		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(CANARY)).andReturn().getResponse().getContentAsString(), "$.id");
-		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A))
+		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A, "ana", "admin"))
 			.header("If-Match", "\"0\"")
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(CANARY.replace("\"vat\"", "\"withholding\"")))
@@ -103,15 +103,15 @@ class TaxTypesApiTests extends IntegrationTest {
 
 	@Test
 	void anotherTenantNeitherSeesNorChangesThem() throws Exception {
-		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A))
+		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(CANARY)).andReturn().getResponse().getContentAsString(), "$.id");
 
-		mvc.perform(get(PATH).with(userOf(TENANT_B, "bruno")))
+		mvc.perform(get(PATH).with(userOf(TENANT_B, "bruno", "admin")))
 			.andExpect(jsonPath("$.items", hasSize(7)))
 			.andExpect(jsonPath("$.items[?(@.name == 'IGIC general')]").isEmpty());
-		mvc.perform(get(PATH + "/" + id).with(userOf(TENANT_B, "bruno"))).andExpect(status().isNotFound());
-		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_B, "bruno"))
+		mvc.perform(get(PATH + "/" + id).with(userOf(TENANT_B, "bruno", "admin"))).andExpect(status().isNotFound());
+		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_B, "bruno", "admin"))
 			.header("If-Match", "\"0\"")
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(CANARY)).andExpect(status().isNotFound());
@@ -127,7 +127,7 @@ class TaxTypesApiTests extends IntegrationTest {
 	@Test
 	void provisioningAgainDoesNotDuplicateTheInitialTypes() throws Exception {
 		provisioning.provisionData(TENANT_A, "Tenant A", null, java.util.Set.of());
-		mvc.perform(get(PATH).with(userOf(TENANT_A))).andExpect(jsonPath("$.items", hasSize(7)));
+		mvc.perform(get(PATH).with(userOf(TENANT_A, "ana", "admin"))).andExpect(jsonPath("$.items", hasSize(7)));
 	}
 
 	private static MockHttpServletRequestBuilder create(String body) {
