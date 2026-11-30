@@ -74,6 +74,21 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `company.kind.required` | La empresa no es ni cliente ni proveedor; tiene que ser al menos una cosa. |
 | `contact.role.invalid` | La función del contacto no es una de las del contrato. |
 | `contact.limit` | La empresa ya tiene 200 contactos. |
+| `tax_type.kind.invalid` | La clase del tipo impositivo no es `vat` ni `withholding`. |
+| `tax_type.kind.immutable` | Se intenta cambiar la clase de un tipo impositivo existente. |
+| `tax_type.name.duplicate` | Ya hay un tipo impositivo con ese nombre (sin distinguir mayúsculas). |
+| `tax_type.rates.size` | El tipo no tiene tramos o tiene más de 20. |
+| `tax_rate.valid_from.duplicate` | Dos tramos del mismo tipo empiezan el mismo día. |
+| `tax_rate.surcharge.not_vat` | Un tramo de retención lleva recargo de equivalencia (solo lo llevan los de IVA). |
+| `rate.invalid` | El porcentaje no está entre 0 y 100 o tiene más de 4 decimales. |
+| `payment_method.name.duplicate` | Ya hay una forma de pago con ese nombre (sin distinguir mayúsculas). |
+| `payment_method.means.invalid` | El medio de pago no es uno de los del contrato. |
+| `payment_method.installments.size` | La forma de pago no tiene vencimientos o tiene más de 12. |
+| `payment_method.installments.total` | Los porcentajes de los vencimientos no suman 100. |
+| `installment.days.invalid` | Los días del vencimiento no están entre 0 y 365. |
+| `installment.days.order` | Un vencimiento no es posterior al anterior. |
+| `installment.percentage.invalid` | El porcentaje del vencimiento no es mayor que 0 y hasta 100 con 2 decimales. |
+| `payment_method.not_found` | En `paymentMethodId` de una empresa: la forma de pago no existe en el tenant. |
 
 ## Códigos por módulo
 
@@ -82,6 +97,8 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | Código | Estado | Cuándo |
 | --- | --- | --- |
 | `settings.not_found` | 404 | El tenant se dio de alta antes del paso 1.9 y no tiene ajustes: repetir `provision-tenant` los crea. |
+| `tax_type.not_found` | 404 | El tipo impositivo no existe o es de otro tenant. |
+| `payment_method.not_found` | 404 | La forma de pago no existe o es de otro tenant. |
 
 ### parties
 

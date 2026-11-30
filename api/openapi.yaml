@@ -24,6 +24,10 @@ tags:
     description: Empresas (maestro de terceros, módulo `parties`)
   - name: settings
     description: Ajustes del tenant
+  - name: taxes
+    description: Tipos impositivos del tenant (IVA y retenciones) con sus tramos de vigencia
+  - name: payment-methods
+    description: Formas de pago del tenant con sus vencimientos
 
 paths:
   /me:
@@ -595,6 +599,253 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /settings/tax-types:
+    get:
+      tags: [taxes]
+      operationId: listTaxTypes
+      summary: Tipos impositivos
+      description: |
+        Todos los tipos de IVA y de retención del tenant, primero los de IVA, cada uno con sus tramos de vigencia y
+        el porcentaje vigente hoy. Exige `settings:read`.
+      responses:
+        '200':
+          description: Tipos impositivos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxTypeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [taxes]
+      operationId: createTaxType
+      summary: Crea un tipo impositivo
+      description: Exige `settings:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxTypeInput'
+      responses:
+        '201':
+          description: Tipo creado
+          headers:
+            Location:
+              description: URL del tipo creado
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /settings/tax-types/{taxTypeId}:
+    parameters:
+      - $ref: '#/components/parameters/TaxTypeId'
+    get:
+      tags: [taxes]
+      operationId: getTaxType
+      summary: Detalle de un tipo impositivo
+      description: Exige `settings:read`.
+      responses:
+        '200':
+          description: Tipo impositivo
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [taxes]
+      operationId: updateTaxType
+      summary: Cambia un tipo impositivo
+      description: |
+        Sustituye el nombre y los tramos. La clase (IVA o retención) no cambia. Exige `settings:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxTypeInput'
+      responses:
+        '200':
+          description: Tipo impositivo
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /settings/payment-methods:
+    get:
+      tags: [payment-methods]
+      operationId: listPaymentMethods
+      summary: Formas de pago
+      description: Todas las formas de pago del tenant, por nombre. Exige `settings:read`.
+      responses:
+        '200':
+          description: Formas de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethodList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [payment-methods]
+      operationId: createPaymentMethod
+      summary: Crea una forma de pago
+      description: Exige `settings:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodInput'
+      responses:
+        '201':
+          description: Forma de pago creada
+          headers:
+            Location:
+              description: URL de la forma de pago creada
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /settings/payment-methods/{paymentMethodId}:
+    parameters:
+      - $ref: '#/components/parameters/PaymentMethodId'
+    get:
+      tags: [payment-methods]
+      operationId: getPaymentMethod
+      summary: Detalle de una forma de pago
+      description: Exige `settings:read`.
+      responses:
+        '200':
+          description: Forma de pago
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [payment-methods]
+      operationId: updatePaymentMethod
+      summary: Cambia una forma de pago
+      description: Sustituye nombre, medio y vencimientos. Exige `settings:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodInput'
+      responses:
+        '200':
+          description: Forma de pago
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -655,6 +906,22 @@ components:
 
     ContactId:
       name: contactId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    TaxTypeId:
+      name: taxTypeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    PaymentMethodId:
+      name: paymentMethodId
       in: path
       required: true
       schema:
@@ -1044,6 +1311,10 @@ components:
           type: boolean
           description: Nos factura (hito 4).
           default: false
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+          description: Forma de pago que se propone en sus facturas (paso 1.12). Sin ella, la por defecto del tenant.
 
     CompanyUpdate:
       type: object
@@ -1085,6 +1356,10 @@ components:
         isSupplier:
           type: boolean
           description: Nos factura (hito 4).
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+          description: Forma de pago que se propone en sus facturas (paso 1.12). Sin ella, la por defecto del tenant.
 
     Company:
       type: object
@@ -1124,6 +1399,10 @@ components:
         isSupplier:
           type: boolean
           description: Nos factura (hito 4).
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+          description: Forma de pago que se propone en sus facturas (paso 1.12).
         createdAt:
           type: string
           format: date-time
@@ -1220,6 +1499,158 @@ components:
             $ref: '#/components/schemas/Company'
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
+
+    Rate:
+      type: string
+      description: Porcentaje como string decimal (hasta 4 decimales), entre 0 y 100.
+      pattern: '^\d{1,3}(\.\d{1,4})?$'
+      examples: ['21', '5.2']
+
+    TaxKind:
+      type: string
+      description: |
+        `vat`: IVA, que lleva también el recargo de equivalencia que le corresponde. `withholding`: retención de IRPF,
+        que se resta del total a cobrar.
+      enum: [vat, withholding]
+
+    TaxRatePeriod:
+      type: object
+      description: Porcentaje vigente desde una fecha hasta el siguiente tramo.
+      required: [validFrom, rate]
+      properties:
+        validFrom:
+          type: string
+          format: date
+        rate:
+          $ref: '#/components/schemas/Rate'
+        equivalenceSurcharge:
+          description: Recargo de equivalencia que acompaña a este IVA. Solo en tipos de IVA.
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+
+    TaxTypeInput:
+      type: object
+      required: [kind, name, rates]
+      properties:
+        kind:
+          $ref: '#/components/schemas/TaxKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples: [IVA general]
+        isDefault:
+          type: boolean
+          default: false
+          description: El que se propone por defecto para su clase (p. ej. a un producto nuevo). Solo hay uno por clase.
+        rates:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/TaxRatePeriod'
+
+    TaxType:
+      allOf:
+        - $ref: '#/components/schemas/TaxTypeInput'
+        - type: object
+          required: [id, isDefault, currentRate, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            currentRate:
+              description: Tramo vigente hoy; `null` si todos sus tramos empiezan en el futuro.
+              oneOf:
+                - $ref: '#/components/schemas/TaxRatePeriod'
+                - type: 'null'
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    TaxTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TaxType'
+
+    PaymentMeans:
+      type: string
+      description: Cómo se paga.
+      enum: [transfer, direct_debit, card, cash, other]
+
+    PaymentInstallment:
+      type: object
+      description: Un vencimiento, a tantos días de la fecha de la factura y por un porcentaje del total.
+      required: [days, percentage]
+      properties:
+        days:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 365
+        percentage:
+          type: string
+          description: Porcentaje del total con hasta 2 decimales. Los de una forma de pago suman 100.
+          pattern: '^\d{1,3}(\.\d{1,2})?$'
+          examples: ['50']
+
+    PaymentMethodInput:
+      type: object
+      required: [name, means, installments]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples: [Transferencia a 30 días]
+        means:
+          $ref: '#/components/schemas/PaymentMeans'
+        isDefault:
+          type: boolean
+          default: false
+          description: La que se propone por defecto a una empresa o factura nueva. Solo hay una.
+        installments:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: En orden de días crecientes; los porcentajes suman 100.
+          items:
+            $ref: '#/components/schemas/PaymentInstallment'
+
+    PaymentMethod:
+      allOf:
+        - $ref: '#/components/schemas/PaymentMethodInput'
+        - type: object
+          required: [id, isDefault, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    PaymentMethodList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PaymentMethod'
 
   examples:
     MeAna:
