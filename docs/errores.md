@@ -89,6 +89,10 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `installment.days.order` | Un vencimiento no es posterior al anterior. |
 | `installment.percentage.invalid` | El porcentaje del vencimiento no es mayor que 0 y hasta 100 con 2 decimales. |
 | `payment_method.not_found` | En `paymentMethodId` de una empresa: la forma de pago no existe en el tenant. |
+| `product.kind.invalid` | El tipo de producto no es `product` ni `service`. |
+| `product.unit.invalid` | La unidad no es una de las del contrato. |
+| `product.tax_type.invalid` | El `taxTypeId` no es un tipo de IVA del tenant (no existe, es de otro tenant o es una retención). |
+| `currency.unsupported` | En `unitPrice.currency` o `creditLimit.currency`: el importe no va en euros. |
 
 ## Códigos por módulo
 
@@ -107,6 +111,13 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `company.not_found` | 404 | La empresa no existe **o es de otro tenant** (nunca 403, para no revelar que existe). |
 | `company.tax_id.duplicate` | 409 | Ya hay una empresa con ese NIF en el tenant (al dar de alta o al editar). |
 | `contact.not_found` | 404 | El contacto no existe, es de otra empresa o de otro tenant. |
+
+### catalog
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `product.not_found` | 404 | El producto no existe o es de otro tenant. |
+| `product.reference.duplicate` | 409 | Ya hay un producto con esa referencia en el tenant (sin distinguir mayúsculas). |
 
 ## Añadir un código
 
