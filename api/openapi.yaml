@@ -28,8 +28,185 @@ tags:
     description: Tipos impositivos del tenant (IVA y retenciones) con sus tramos de vigencia
   - name: payment-methods
     description: Formas de pago del tenant con sus vencimientos
+  - name: products
+    description: Catálogo de productos y servicios (módulo `catalog`)
 
 paths:
+  /products:
+    get:
+      tags: [products]
+      operationId: listProducts
+      summary: Lista los productos y servicios
+      description: |
+        Ordenados por nombre, con paginación por cursor. `q` busca por nombre o referencia sin distinguir mayúsculas.
+        Por defecto solo los activos. Exige `product:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el nombre o la referencia.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: '`active` (por defecto), `archived` o `all`.'
+          schema:
+            type: string
+            enum: [active, archived, all]
+            default: active
+      responses:
+        '200':
+          description: Página de productos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [products]
+      operationId: createProduct
+      summary: Da de alta un producto o servicio
+      description: Exige `product:edit`. La referencia es única en el tenant (409 `product.reference.duplicate`).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '201':
+          description: Producto creado
+          headers:
+            Location:
+              description: URL del producto creado
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /products/{productId}:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [products]
+      operationId: getProduct
+      summary: Detalle de un producto o servicio
+      description: Exige `product:read`.
+      responses:
+        '200':
+          description: Producto
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [products]
+      operationId: updateProduct
+      summary: Cambia un producto o servicio
+      description: Sustituye todos sus datos, incluido si está archivado. Exige `product:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '200':
+          description: Producto
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /products/{productId}/history:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [products]
+      operationId: listProductHistory
+      summary: Historial de cambios de un producto
+      description: Exige `product:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Página del historial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /me:
     get:
       tags: [session]
@@ -928,6 +1105,14 @@ components:
         type: string
         format: uuid
 
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
   responses:
     BadRequest:
       description: Petición mal formada (parámetros o JSON inválidos)
@@ -1651,6 +1836,78 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/PaymentMethod'
+
+    ProductKind:
+      type: string
+      description: '`product`: un bien que se entrega. `service`: un trabajo o una cuota.'
+      enum: [product, service]
+
+    ProductUnit:
+      type: string
+      description: Unidad en que se vende; aparece junto a la cantidad en la factura.
+      enum: [unit, hour, day, month, kg, km, m, m2, l]
+
+    ProductInput:
+      type: object
+      additionalProperties: false
+      required: [kind, reference, name, unit, unitPrice, taxTypeId]
+      properties:
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: Código interno, único en el tenant. Se guarda en mayúsculas y sin espacios de los extremos.
+          examples: [SRV-MANT-01]
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, 'null']
+          maxLength: 1000
+          description: Texto que se copia a la línea de la factura bajo el nombre.
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+        unitPrice:
+          description: Precio unitario sin impuestos, en euros, hasta 4 decimales.
+          $ref: '#/components/schemas/Money'
+        taxTypeId:
+          type: string
+          format: uuid
+          description: Tipo de IVA que se aplica (un tipo impositivo de clase `vat`).
+        archived:
+          type: boolean
+          default: false
+          description: Archivado no aparece al facturar, pero sigue en las facturas que ya lo usan.
+
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [id, archived, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    ProductPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
 
   examples:
     MeAna:

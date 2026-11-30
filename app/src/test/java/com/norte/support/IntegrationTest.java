@@ -106,7 +106,7 @@ public abstract class IntegrationTest {
 		private static final String OWNER = "norte_owner";
 
 		public void truncateBusinessTables() {
-			owner.execute("TRUNCATE shared.tax_rate_aud, shared.tax_type_aud, shared.payment_installment_aud, shared.payment_method_aud, shared.tax_rate, shared.tax_type, shared.payment_installment, shared.payment_method, "
+			owner.execute("TRUNCATE catalog.product_aud, catalog.product, shared.tax_rate_aud, shared.tax_type_aud, shared.payment_installment_aud, shared.payment_method_aud, shared.tax_rate, shared.tax_type, shared.payment_installment, shared.payment_method, "
 					+ "parties.contact_aud, parties.contact, parties.company_aud, shared.company_settings_aud, shared.revision, shared.company_settings, parties.company, shared.idempotency_key, shared.role_permission, shared.tenant_module, "
 					+ "shared.tenant");
 		}
