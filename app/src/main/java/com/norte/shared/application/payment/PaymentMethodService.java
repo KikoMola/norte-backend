@@ -73,10 +73,11 @@ public class PaymentMethodService {
 	@Transactional
 	public PaymentMethodView create(PaymentMethodInput input) {
 		Validated valid = validate(input, NO_METHOD);
-		PaymentMethod method = PaymentMethod.create(TenantContext.requireTenantId(), valid.name(), valid.means(),
+		PaymentMethod created = PaymentMethod.create(TenantContext.requireTenantId(), valid.name(), valid.means(),
 				clock.instant());
-		methods.saveAndFlush(method);
-		applyDefault(method, valid.byDefault());
+		applyDefault(created, valid.byDefault());
+		// Se sigue con la instancia que devuelve el repositorio: con un id ya asignado puede ser una copia gestionada.
+		PaymentMethod method = methods.saveAndFlush(created);
 		replaceInstallments(method, valid.terms());
 		return view(method);
 	}
@@ -86,10 +87,12 @@ public class PaymentMethodService {
 		PaymentMethod method = find(id);
 		Validated valid = validate(input, method.id());
 		StaleVersionException.check(expectedVersion, method.version());
-		method.update(valid.name(), valid.means(), clock.instant());
+		// Primero el «por defecto»: su consulta vacía la sesión y, si la forma ya estuviera cambiada, subiría su versión
+		// dos veces en una sola edición.
 		applyDefault(method, valid.byDefault());
+		method.update(valid.name(), valid.means(), clock.instant());
+		method = methods.saveAndFlush(method);
 		replaceInstallments(method, valid.terms());
-		methods.saveAndFlush(method);
 		return view(method);
 	}
 
@@ -98,7 +101,10 @@ public class PaymentMethodService {
 			.orElseThrow(() -> new NotFoundException("payment_method.not_found", "No existe la forma de pago"));
 	}
 
-	/** Solo una por defecto: la anterior deja de serlo, y se escribe, antes de marcar esta. */
+	/**
+	 * Solo una por defecto: si esta pasa a serlo, la anterior deja de serlo y se escribe antes, porque el índice único
+	 * lo comprueba fila a fila. La propia forma la guarda quien llama.
+	 */
 	private void applyDefault(PaymentMethod method, boolean byDefault) {
 		if (byDefault) {
 			methods.findDefault().filter(current -> !current.id().equals(method.id())).ifPresent(current -> {
@@ -107,7 +113,6 @@ public class PaymentMethodService {
 			});
 		}
 		method.setDefault(byDefault);
-		methods.saveAndFlush(method);
 	}
 
 	/** Borra los vencimientos y escribe los nuevos; el flush intermedio evita chocar con la clave (forma, posición). */

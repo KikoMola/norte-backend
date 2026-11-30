@@ -27,7 +27,7 @@ class PaymentMethodsApiTests extends IntegrationTest {
 
 	@Test
 	void aNewTenantStartsWithTheUsualMethodsAndOneDefault() throws Exception {
-		mvc.perform(get(PATH).with(userOf(TENANT_A)))
+		mvc.perform(get(PATH).with(userOf(TENANT_A, "ana", "admin")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.items", hasSize(5)))
 			.andExpect(jsonPath("$.items[?(@.isDefault == true)].name").value(contains("Transferencia al contado")))
@@ -37,7 +37,7 @@ class PaymentMethodsApiTests extends IntegrationTest {
 
 	@Test
 	void createsUpdatesWithIfMatchAndMovesTheDefault() throws Exception {
-		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A))
+		String id = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(THREE_PAYMENTS))
 			.andExpect(status().isCreated())
@@ -47,7 +47,7 @@ class PaymentMethodsApiTests extends IntegrationTest {
 			.getResponse()
 			.getContentAsString(), "$.id");
 
-		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A))
+		mvc.perform(put(PATH + "/" + id).with(userOf(TENANT_A, "ana", "admin"))
 			.header("If-Match", "\"0\"")
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
@@ -58,23 +58,23 @@ class PaymentMethodsApiTests extends IntegrationTest {
 			.andExpect(jsonPath("$.installments", hasSize(1)))
 			.andExpect(jsonPath("$.isDefault").value(true));
 
-		mvc.perform(get(PATH).with(userOf(TENANT_A)))
+		mvc.perform(get(PATH).with(userOf(TENANT_A, "ana", "admin")))
 			.andExpect(jsonPath("$.items[?(@.isDefault == true)].name").value(contains("Pagaré a 60")));
 	}
 
 	@Test
 	void installmentsMustGoForwardAndAddUpToAHundred() throws Exception {
-		mvc.perform(post(PATH).with(userOf(TENANT_A)).contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"name": "Mal", "means": "transfer", "installments": [
 				  {"days": 60, "percentage": "50"}, {"days": 30, "percentage": "50"}]}"""))
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.errors[0].field").value("installments[1].days"))
 			.andExpect(jsonPath("$.errors[0].code").value("installment.days.order"));
-		mvc.perform(post(PATH).with(userOf(TENANT_A)).contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"name": "Mal", "means": "transfer", "installments": [{"days": 30, "percentage": "90"}]}"""))
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.errors[0].code").value("payment_method.installments.total"));
-		mvc.perform(post(PATH).with(userOf(TENANT_A)).contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"name": "TARJETA", "means": "card", "installments": [{"days": 0, "percentage": "100"}]}"""))
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.errors[0].code").value("payment_method.name.duplicate"));
@@ -82,25 +82,25 @@ class PaymentMethodsApiTests extends IntegrationTest {
 
 	@Test
 	void aCompanyKeepsItsPaymentMethodOnlyIfItBelongsToTheTenant() throws Exception {
-		String own = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A))
+		String own = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(THREE_PAYMENTS)).andReturn().getResponse().getContentAsString(), "$.id");
-		String foreign = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_B, "bruno"))
+		String foreign = JsonPath.read(mvc.perform(post(PATH).with(userOf(TENANT_B, "bruno", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(THREE_PAYMENTS)).andReturn().getResponse().getContentAsString(), "$.id");
 
-		mvc.perform(post("/api/v1/companies").with(userOf(TENANT_A))
+		mvc.perform(post("/api/v1/companies").with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"name\":\"Acme\",\"taxId\":\"B12345674\",\"paymentMethodId\":\"" + own + "\"}"))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.paymentMethodId").value(own));
-		mvc.perform(post("/api/v1/companies").with(userOf(TENANT_A))
+		mvc.perform(post("/api/v1/companies").with(userOf(TENANT_A, "ana", "admin"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"name\":\"Globex\",\"taxId\":\"B46000006\",\"paymentMethodId\":\"" + foreign + "\"}"))
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.errors[0].field").value("paymentMethodId"));
 
-		mvc.perform(get(PATH + "/" + foreign).with(userOf(TENANT_A))).andExpect(status().isNotFound());
+		mvc.perform(get(PATH + "/" + foreign).with(userOf(TENANT_A, "ana", "admin"))).andExpect(status().isNotFound());
 	}
 
 	@Test

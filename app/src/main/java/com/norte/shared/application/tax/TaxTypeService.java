@@ -68,9 +68,10 @@ public class TaxTypeService {
 	@Transactional
 	public TaxTypeView create(TaxTypeInput input) {
 		Validated valid = validate(input, Optional.empty(), NO_TYPE);
-		TaxType type = TaxType.create(TenantContext.requireTenantId(), valid.kind(), valid.name(), clock.instant());
-		types.saveAndFlush(type);
-		applyDefault(type, valid.byDefault());
+		TaxType created = TaxType.create(TenantContext.requireTenantId(), valid.kind(), valid.name(), clock.instant());
+		applyDefault(created, valid.byDefault());
+		// Se sigue con la instancia que devuelve el repositorio: con un id ya asignado puede ser una copia gestionada.
+		TaxType type = types.saveAndFlush(created);
 		replaceRates(type, valid.rates());
 		return view(type);
 	}
@@ -80,10 +81,12 @@ public class TaxTypeService {
 		TaxType type = find(id);
 		Validated valid = validate(input, Optional.of(type.kind()), type.id());
 		StaleVersionException.check(expectedVersion, type.version());
-		type.rename(valid.name(), clock.instant());
+		// Primero el «por defecto»: su consulta vacía la sesión y, si el tipo ya estuviera cambiado, subiría su versión
+		// dos veces en una sola edición.
 		applyDefault(type, valid.byDefault());
+		type.rename(valid.name(), clock.instant());
+		type = types.saveAndFlush(type);
 		replaceRates(type, valid.rates());
-		types.saveAndFlush(type);
 		return view(type);
 	}
 
@@ -109,8 +112,8 @@ public class TaxTypeService {
 	}
 
 	/**
-	 * Solo uno por defecto en cada clase: si este pasa a serlo, el anterior deja de serlo antes (y se escribe antes),
-	 * porque el índice único lo comprueba fila a fila.
+	 * Solo uno por defecto en cada clase: si este pasa a serlo, el anterior deja de serlo y se escribe antes, porque el
+	 * índice único lo comprueba fila a fila. El propio tipo lo guarda quien llama.
 	 */
 	private void applyDefault(TaxType type, boolean byDefault) {
 		if (byDefault) {
@@ -120,7 +123,6 @@ public class TaxTypeService {
 			});
 		}
 		type.setDefault(byDefault);
-		types.saveAndFlush(type);
 	}
 
 	/** Borra los tramos y escribe los nuevos; el flush intermedio evita chocar con la clave (tipo, fecha). */
