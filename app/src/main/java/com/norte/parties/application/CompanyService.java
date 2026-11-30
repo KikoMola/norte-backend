@@ -15,6 +15,7 @@ import com.norte.parties.domain.Company.Profile;
 import com.norte.parties.domain.CompanyRepository;
 import com.norte.shared.application.TenantContext;
 import com.norte.shared.application.audit.History;
+import com.norte.shared.application.payment.PaymentMethodService;
 import com.norte.shared.application.validation.Violations;
 import com.norte.shared.domain.TaxId;
 import com.norte.shared.domain.error.ConflictException;
@@ -46,17 +47,20 @@ public class CompanyService {
 
 	private final History history;
 
-	CompanyService(CompanyRepository companies, Clock clock, History history) {
+	private final PaymentMethodService paymentMethods;
+
+	CompanyService(CompanyRepository companies, Clock clock, History history, PaymentMethodService paymentMethods) {
 		this.companies = companies;
 		this.clock = clock;
 		this.history = history;
+		this.paymentMethods = paymentMethods;
 	}
 
 	/** Alta mínima: razón social y NIF (paso 0.22). */
 	@Transactional
 	public Company create(String name, String rawTaxId) {
 		return create(new CompanyInput(name, rawTaxId, null, null, null, null,
-				new Address(null, null, null, null, null, "ES"), null, true, false));
+				new Address(null, null, null, null, null, "ES"), null, true, false, null));
 	}
 
 	@Transactional
@@ -67,6 +71,7 @@ public class CompanyService {
 		}
 		Company company = Company.create(TenantContext.requireTenantId(), valid.name(), valid.taxId(), clock.instant());
 		company.describe(valid.profile());
+		company.usePaymentMethod(valid.paymentMethodId());
 		return saveFlushing(company);
 	}
 
@@ -80,6 +85,7 @@ public class CompanyService {
 			throw duplicateTaxId();
 		}
 		company.update(valid.name(), valid.taxId(), valid.profile(), clock.instant());
+		company.usePaymentMethod(valid.paymentMethodId());
 		return saveFlushing(company);
 	}
 
@@ -144,7 +150,7 @@ public class CompanyService {
 	}
 
 	/** Todas las reglas a la vez, para que el usuario vea todos sus errores en un solo intento. */
-	static Valid validate(CompanyInput input) {
+	Valid validate(CompanyInput input) {
 		var check = new Violations();
 		String name = check.required("name", input.name(), Company.NAME_MAX_LENGTH);
 		String taxId = check.taxId("taxId", input.taxId(), true);
@@ -163,9 +169,12 @@ public class CompanyService {
 		if (!input.customer() && !input.supplier()) {
 			check.add("isCustomer", "company.kind.required", "Tiene que ser cliente, proveedor o las dos cosas.");
 		}
+		if (input.paymentMethodId() != null && !paymentMethods.exists(input.paymentMethodId())) {
+			check.add("paymentMethodId", "payment_method.not_found", "No existe esa forma de pago.");
+		}
 		check.throwIfAny();
 		return new Valid(name, TaxId.of(taxId), new Profile(tradeName, email, phone, website, address, creditLimit,
-				input.customer(), input.supplier()));
+				input.customer(), input.supplier()), input.paymentMethodId());
 	}
 
 	private Company saveFlushing(Company company) {
@@ -198,12 +207,14 @@ public class CompanyService {
 	/**
 	 * Datos de una empresa tal como llegan del usuario, sin validar.
 	 * @param creditLimit en euros; {@code null} sin límite
+	 * @param paymentMethodId forma de pago de sus facturas; {@code null} para usar la por defecto del tenant
 	 */
 	public record CompanyInput(String name, String taxId, String tradeName, String email, String phone,
-			String website, Address address, BigDecimal creditLimit, boolean customer, boolean supplier) {
+			String website, Address address, BigDecimal creditLimit, boolean customer, boolean supplier,
+			UUID paymentMethodId) {
 	}
 
-	record Valid(String name, TaxId taxId, Profile profile) {
+	record Valid(String name, TaxId taxId, Profile profile, UUID paymentMethodId) {
 	}
 
 	/** Una empresa que podría ser la misma, y por qué. */

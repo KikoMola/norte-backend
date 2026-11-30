@@ -82,7 +82,7 @@ class CompaniesController implements CompaniesApi {
 		Company company = companies.create(new CompanyInput(body.getName(), body.getTaxId(), body.getTradeName(),
 				body.getEmail(), body.getPhone(), body.getWebsite(), toAddress(body.getAddress()),
 				euros(body.getCreditLimit()), !Boolean.FALSE.equals(body.getIsCustomer()),
-				Boolean.TRUE.equals(body.getIsSupplier())));
+				Boolean.TRUE.equals(body.getIsSupplier()), body.getPaymentMethodId()));
 		return ResponseEntity.created(URI.create(COMPANIES_PATH + company.id()))
 			.eTag(ETags.of(company.version()))
 			.body(toDto(company));
@@ -101,7 +101,7 @@ class CompaniesController implements CompaniesApi {
 		Company company = companies.update(companyId,
 				new CompanyInput(body.getName(), body.getTaxId(), body.getTradeName(), body.getEmail(),
 						body.getPhone(), body.getWebsite(), toAddress(body.getAddress()), euros(body.getCreditLimit()),
-						body.getIsCustomer(), body.getIsSupplier()),
+						body.getIsCustomer(), body.getIsSupplier(), body.getPaymentMethodId()),
 				ETags.parse(ifMatch));
 		return ResponseEntity.ok().eTag(ETags.of(company.version())).body(toDto(company));
 	}
@@ -179,6 +179,7 @@ class CompaniesController implements CompaniesApi {
 		dto.setEmail(profile.email());
 		dto.setPhone(profile.phone());
 		dto.setWebsite(profile.website());
+		dto.setPaymentMethodId(company.paymentMethodId().orElse(null));
 		company.creditLimit()
 			.ifPresent(limit -> dto.setCreditLimit(new MoneyDto(Money.of(limit, Money.EUR).toPlainString(), "EUR")));
 		return dto;

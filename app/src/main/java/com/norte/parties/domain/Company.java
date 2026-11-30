@@ -74,6 +74,10 @@ public class Company {
 	@Column(name = "is_supplier", nullable = false)
 	private boolean supplier;
 
+	/** Forma de pago que se propone en sus facturas (paso 1.12); sin ella, la por defecto del tenant. */
+	@Column(name = "payment_method_id")
+	private UUID paymentMethodId;
+
 	@Version
 	private Long version;
 
@@ -139,6 +143,15 @@ public class Company {
 		this.creditLimit = profile.creditLimit();
 		this.customer = profile.customer();
 		this.supplier = profile.supplier();
+	}
+
+	/** La forma de pago ya llega comprobada (existe en el tenant); {@code null} para usar la por defecto. */
+	public void usePaymentMethod(UUID paymentMethodId) {
+		this.paymentMethodId = paymentMethodId;
+	}
+
+	public Optional<UUID> paymentMethodId() {
+		return Optional.ofNullable(paymentMethodId);
 	}
 
 	/** Cambia la razón social; con las mismas reglas que al crearla. */
