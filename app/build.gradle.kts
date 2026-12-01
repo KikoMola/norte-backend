@@ -23,6 +23,7 @@ val testcontainersKeycloakVersion = "4.4.1"
 val jqwikVersion = "1.10.2"
 val pdfboxVersion = "3.0.7"
 val awsSdkVersion = "2.59.9"
+val jobrunrVersion = "9.0.5"
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -48,6 +49,8 @@ dependencies {
 		exclude(group = "software.amazon.awssdk", module = "apache-client")
 	}
 	implementation("software.amazon.awssdk:url-connection-client")
+	// Trabajos en segundo plano con su panel (paso 2.3): recordatorios, envíos diferidos.
+	implementation("org.jobrunr:jobrunr-spring-boot-4-starter:$jobrunrVersion")
 	implementation("org.springframework.modulith:spring-modulith-observability-api")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	implementation("org.springframework.modulith:spring-modulith-starter-jpa")

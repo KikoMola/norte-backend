@@ -27,6 +27,10 @@
 | `MAIL_SMTP_AUTH` | `false` | `true` si el servidor pide usuario y contraseña. |
 | `MAIL_STARTTLS` | `false` | `true` para cifrar la conexión con STARTTLS (obligatorio con proveedores reales). |
 | `MAIL_FROM` | `no-reply@norte.localhost` | Remitente de todos los correos. El nombre visible es el del tenant y `Reply-To` su correo. |
+| `JOBRUNR_SERVER_ENABLED` | `true` | Procesa los trabajos en segundo plano (recordatorios…). Con varias réplicas se reparten los trabajos. |
+| `JOBRUNR_DASHBOARD_ENABLED` | `true` | Panel de JobRunr: trabajos pendientes, fallidos y reintentos. |
+| `JOBRUNR_DASHBOARD_PORT` | `8000` | Puerto del panel (http://localhost:8000). Es de administración: no se publica hacia fuera. |
+| `JOBRUNR_DASHBOARD_USERNAME` / `JOBRUNR_DASHBOARD_PASSWORD` | `admin` / `norte-jobs-dev-secret` | Acceso al panel. **Solo desarrollo**; en producción, obligatorios. |
 
 La audiencia exigida es `norte-api` (fija; la añade el mapper del cliente `norte-bff` en Keycloak).
 

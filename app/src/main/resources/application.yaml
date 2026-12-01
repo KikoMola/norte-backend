@@ -44,6 +44,16 @@ spring:
     # Textos de las plantillas de correo, por idioma (paso 1.8).
     basename: i18n/mail
     fallback-to-system-locale: false
+  modulith:
+    events:
+      # Eventos entre módulos (paso 2.2): lo que quedó a medias se vuelve a entregar al arrancar, lo completado se
+      # borra del registro y lo que lleva 5 minutos sin terminar se marca como fallido para que EventRetries lo
+      # reintente.
+      republish-outstanding-events-on-restart: true
+      completion-mode: delete
+      staleness:
+        processing: PT5M
+        resubmitted: PT5M
   security:
     oauth2:
       resourceserver:
@@ -53,6 +63,22 @@ spring:
 
 server:
   port: ${PORT:8081}
+
+jobrunr:
+  # Trabajos en segundo plano (paso 2.3). Sus tablas (jobrunr_*) las crea la migración Flyway R__jobrunr con el usuario
+  # dueño; la aplicación solo lee y escribe en ellas.
+  database:
+    skip-create: true
+  background-job-server:
+    enabled: ${JOBRUNR_SERVER_ENABLED:true}
+  dashboard:
+    enabled: ${JOBRUNR_DASHBOARD_ENABLED:true}
+    port: ${JOBRUNR_DASHBOARD_PORT:8000}
+    username: ${JOBRUNR_DASHBOARD_USERNAME:admin}
+    password: ${JOBRUNR_DASHBOARD_PASSWORD:norte-jobs-dev-secret}
+  miscellaneous:
+    # Sin estadísticas anónimas de uso a los servidores de JobRunr.
+    allow-anonymous-data-usage: false
 
 norte:
   keycloak:

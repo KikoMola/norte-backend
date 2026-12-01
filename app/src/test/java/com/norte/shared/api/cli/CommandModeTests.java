@@ -14,7 +14,8 @@ import org.springframework.context.annotation.Import;
  * Los comandos de administración arrancan la aplicación sin servidor web (paso 1.1): nada de la configuración web
  * (seguridad, interceptores) puede ser obligatorio para que el contexto arranque.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+		properties = { "jobrunr.background-job-server.enabled=false", "jobrunr.dashboard.enabled=false" })
 @Import(TestcontainersConfiguration.class)
 class CommandModeTests {
 

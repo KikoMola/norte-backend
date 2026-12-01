@@ -31,7 +31,12 @@ import org.springframework.test.web.servlet.MockMvc;
  * que en local) y usuarios simulados con {@code jwt()} de spring-security-test. Los tests con Keycloak real están en
  * {@code KeycloakSecurityTests}.
  */
-@SpringBootTest
+/*
+ * Sin el panel de JobRunr (su puerto es fijo y chocaría entre contextos de test) y con el servidor de trabajos mirando
+ * cada 5 segundos, el mínimo, para que los tests de trabajos no esperen 15.
+ */
+@SpringBootTest(properties = { "jobrunr.dashboard.enabled=false",
+		"jobrunr.background-job-server.poll-interval-in-seconds=5" })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
