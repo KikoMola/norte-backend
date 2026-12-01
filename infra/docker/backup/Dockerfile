@@ -9,6 +9,8 @@ ARG POSTGRES_IMAGE=postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be3
 FROM ${POSTGRES_IMAGE}
 LABEL org.opencontainers.image.source="https://github.com/KikoMola/norte-backend" \
       org.opencontainers.image.title="norte-backup"
+# APK_REFRESH cambia en cada build de CI para que la caché de Docker no reutilice un apk upgrade antiguo.
+ARG APK_REFRESH=local
 # gosu solo lo usa el entrypoint de PostgreSQL, que aquí no se ejecuta, y arrastra CVE de su stdlib de Go.
 RUN apk upgrade --no-cache \
  && apk add --no-cache aws-cli \
