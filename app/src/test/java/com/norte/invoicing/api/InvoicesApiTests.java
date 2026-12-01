@@ -227,6 +227,26 @@ class InvoicesApiTests extends IntegrationTest {
 	}
 
 	@Test
+	void summarisesTheMonthTheOutstandingAndTheOverdueForTheHomePage() throws Exception {
+		java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Madrid"));
+		mvc.perform(issue(createDraft(today.toString()), "\"0\"")).andExpect(status().isOk());
+		String old = createDraft(today.minusDays(40).toString());
+		mvc.perform(issue(old, "\"0\"")).andExpect(status().isOk());
+		mvc.perform(collect(old, today.toString(), "90.40")).andExpect(status().isCreated());
+		createDraft(today.toString());
+
+		mvc.perform(get(PATH + "/summary").with(userOf(TENANT_A)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.month").value(java.time.YearMonth.from(today).toString()))
+			.andExpect(jsonPath("$.invoicesThisMonth").value(1))
+			.andExpect(jsonPath("$.outstanding.amount").value("490.40"))
+			.andExpect(jsonPath("$.overdue.amount").value("200.00"))
+			.andExpect(jsonPath("$.overdueCount").value(1))
+			.andExpect(jsonPath("$.monthly", hasSize(6)))
+			.andExpect(jsonPath("$.monthly[5].month").value(java.time.YearMonth.from(today).toString()));
+	}
+
+	@Test
 	void anotherTenantNeitherSeesNorTouchesThem() throws Exception {
 		String invoice = createDraft();
 		mvc.perform(get(PATH + "/" + invoice).with(userOf(TENANT_B, "bruno"))).andExpect(status().isNotFound());
