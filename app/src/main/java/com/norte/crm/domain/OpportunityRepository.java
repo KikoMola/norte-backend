@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -29,6 +30,12 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, UUID>,
 			where o.status = :status and o.closedAt >= :from and o.closedAt < :to
 			  and (:ownerId is null or o.ownerId = :ownerId)""")
 	ClosedFigures closedBetween(String status, Instant from, Instant to, String ownerId);
+
+	/** Por título (paso 2.8), primero las abiertas; {@code like} ya en minúsculas y con comodines escapados. */
+	@Query("""
+			select o from Opportunity o where lower(o.title) like :like escape '\\'
+			order by case when o.status = 'open' then 0 else 1 end, o.expectedCloseDate, o.id""")
+	List<Opportunity> search(String like, Limit limit);
 
 	@Query("select count(o) from Opportunity o where o.stageId = :stageId and o.status = 'open'")
 	long countOpenInStage(UUID stageId);
