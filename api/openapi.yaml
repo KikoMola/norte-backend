@@ -38,6 +38,8 @@ tags:
     description: Oportunidades y embudo de ventas (módulo contratable `crm`)
   - name: activities
     description: Llamadas, reuniones, tareas y emails del CRM (módulo contratable `crm`)
+  - name: search
+    description: Búsqueda global de la paleta de comandos
 
 paths:
   /invoices:
@@ -2146,6 +2148,49 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /search:
+    get:
+      tags: [search]
+      operationId: search
+      summary: Busca en todo
+      description: |
+        Para la paleta de comandos (Ctrl+K): empresas (nombre o NIF), contactos (nombre o correo), oportunidades
+        (título) y facturas (número o cliente), hasta `limit` de cada tipo. Solo de lo que el usuario puede ver: sin el
+        módulo o el permiso de un tipo, ese tipo no aparece. Exige `company:read`.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Texto a buscar; al menos 2 caracteres.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          description: Resultados de cada tipo.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 10
+            default: 5
+      responses:
+        '200':
+          description: Resultados, agrupados por tipo en el orden empresas, contactos, oportunidades y facturas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3903,6 +3948,39 @@ components:
             $ref: '#/components/schemas/Activity'
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
+
+    SearchKind:
+      type: string
+      enum: [company, contact, opportunity, invoice]
+
+    SearchHit:
+      type: object
+      required: [kind, id, title]
+      properties:
+        kind:
+          $ref: '#/components/schemas/SearchKind'
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: Nombre, título o número.
+        detail:
+          type: [string, 'null']
+          description: Dato secundario ya legible (NIF, empresa, importe…).
+        companyId:
+          type: [string, 'null']
+          format: uuid
+          description: Empresa de un contacto, para abrir su ficha.
+
+    SearchResults:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
 
   examples:
     MeAna:
