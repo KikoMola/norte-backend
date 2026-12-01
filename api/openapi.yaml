@@ -36,6 +36,8 @@ tags:
     description: Usuarios del tenant
   - name: opportunities
     description: Oportunidades y embudo de ventas (módulo contratable `crm`)
+  - name: activities
+    description: Llamadas, reuniones, tareas y emails del CRM (módulo contratable `crm`)
 
 paths:
   /invoices:
@@ -1896,6 +1898,254 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /activities:
+    get:
+      tags: [activities]
+      operationId: listActivities
+      summary: Lista las actividades
+      description: |
+        Por fecha y hora (las más próximas primero), con paginación por cursor. `dueFrom` y `dueTo` son días en la zona
+        horaria de la empresa, los dos incluidos: la agenda pide una semana y «Tus tareas de hoy» pide hasta hoy, con
+        las atrasadas. Por defecto solo las pendientes. Exige `activity:read` y el módulo `crm`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          description: '`pending` (por defecto), `done` o `all`.'
+          schema:
+            type: string
+            enum: [pending, done, all]
+            default: pending
+        - name: ownerId
+          in: query
+          schema:
+            type: string
+            maxLength: 64
+        - name: companyId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: opportunityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: dueFrom
+          in: query
+          description: Desde este día (incluido).
+          schema:
+            type: string
+            format: date
+        - name: dueTo
+          in: query
+          description: Hasta este día (incluido).
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Página de actividades
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [activities]
+      operationId: createActivity
+      summary: Registra una actividad
+      description: |
+        Llamada, reunión, tarea o email ligado a una empresa, a un contacto o a una oportunidad (al menos uno). Con
+        `remindAt`, el responsable recibe un correo a esa hora si sigue pendiente. Exige `activity:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityInput'
+      responses:
+        '201':
+          description: Actividad registrada
+          headers:
+            Location:
+              description: URL de la actividad
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /activities/{activityId}:
+    parameters:
+      - $ref: '#/components/parameters/ActivityId'
+    get:
+      tags: [activities]
+      operationId: getActivity
+      summary: Detalle de una actividad
+      description: Exige `activity:read`.
+      responses:
+        '200':
+          description: Actividad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [activities]
+      operationId: updateActivity
+      summary: Cambia una actividad
+      description: Sustituye sus datos y reprograma su recordatorio. Exige `activity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityInput'
+      responses:
+        '200':
+          description: Actividad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [activities]
+      operationId: deleteActivity
+      summary: Borra una actividad
+      description: Y su recordatorio pendiente. Exige `activity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Borrada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /activities/{activityId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ActivityId'
+    post:
+      tags: [activities]
+      operationId: completeActivity
+      summary: Marca una actividad como hecha
+      description: Cancela su recordatorio si aún no se había enviado. Exige `activity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Actividad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /activities/{activityId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/ActivityId'
+    post:
+      tags: [activities]
+      operationId: reopenActivity
+      summary: Vuelve a dejar pendiente una actividad
+      description: Si su recordatorio aún es futuro, se vuelve a programar. Exige `activity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Actividad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2004,6 +2254,14 @@ components:
 
     OpportunityId:
       name: opportunityId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    ActivityId:
+      name: activityId
       in: path
       required: true
       schema:
@@ -3536,6 +3794,116 @@ components:
           items:
             $ref: '#/components/schemas/OpportunityStage'
 
+    ActivityKind:
+      type: string
+      description: '`call`: llamada. `meeting`: reunión. `task`: tarea. `email`: correo.'
+      enum: [call, meeting, task, email]
+
+    ActivityInput:
+      type: object
+      additionalProperties: false
+      required: [kind, subject, dueAt, ownerId]
+      properties:
+        kind:
+          $ref: '#/components/schemas/ActivityKind'
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 200
+          examples: [Llamar a Lucía por la propuesta]
+        notes:
+          type: [string, 'null']
+          maxLength: 4000
+        dueAt:
+          type: string
+          format: date-time
+          description: Cuándo es o cuándo vence.
+        remindAt:
+          type: [string, 'null']
+          format: date-time
+          description: Cuándo se envía el recordatorio por correo al responsable; sin valor, no hay recordatorio.
+        ownerId:
+          type: string
+          maxLength: 64
+        companyId:
+          type: [string, 'null']
+          format: uuid
+          description: Si se da una oportunidad, por defecto su empresa.
+        contactId:
+          type: [string, 'null']
+          format: uuid
+          description: Tiene que ser de la empresa.
+        opportunityId:
+          type: [string, 'null']
+          format: uuid
+
+    Activity:
+      type: object
+      required: [id, kind, subject, dueAt, ownerId, ownerName, done, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/ActivityKind'
+        subject:
+          type: string
+        notes:
+          type: [string, 'null']
+        dueAt:
+          type: string
+          format: date-time
+        remindAt:
+          type: [string, 'null']
+          format: date-time
+        reminderSentAt:
+          type: [string, 'null']
+          format: date-time
+        ownerId:
+          type: string
+        ownerName:
+          type: string
+        companyId:
+          type: [string, 'null']
+          format: uuid
+        companyName:
+          type: [string, 'null']
+        contactId:
+          type: [string, 'null']
+          format: uuid
+        contactName:
+          type: [string, 'null']
+        opportunityId:
+          type: [string, 'null']
+          format: uuid
+        opportunityTitle:
+          type: [string, 'null']
+        done:
+          type: boolean
+        doneAt:
+          type: [string, 'null']
+          format: date-time
+        version:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ActivityPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
   examples:
     MeAna:
       value:
@@ -3547,7 +3915,7 @@ components:
         roles: [admin, user]
         permissions: [company:read, company:edit, product:read, product:edit, settings:read, settings:edit,
           invoice:read, invoice:edit, invoice:issue, invoice:send, invoice:collect, user:read,
-          opportunity:read, opportunity:edit]
+          opportunity:read, opportunity:edit, activity:read, activity:edit]
         modules: [crm, invoicing]
     CompanyAcme:
       value:

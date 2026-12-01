@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!--/*
+  Recordatorio de una actividad del CRM a su responsable (paso 2.7).
+  Variables: ownerName, subject, kind, when, companyName (opcional), opportunityTitle (opcional), notes (opcional).
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{mail/layout.html :: layout(~{::title}, ~{::#content})}">
+<head>
+<title th:text="#{mail.activity.subject(${subject})}">Recordatorio: Llamar a Lucía por la propuesta</title>
+</head>
+<body>
+<div id="content">
+<p style="margin: 0 0 16px;" th:text="#{mail.activity.greeting(${ownerName})}">Hola, Ana:</p>
+<p style="margin: 0 0 20px;" th:text="#{mail.activity.intro}">Te recordamos esta actividad pendiente:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 20px; border-collapse: collapse;">
+<tr>
+<td style="padding: 6px 24px 6px 0; color: #5e5e59;" th:text="${kind}">Llamada</td>
+<td style="padding: 6px 0; font-weight: bold;" th:text="${subject}">Llamar a Lucía por la propuesta</td>
+</tr>
+<tr>
+<td style="padding: 6px 24px 6px 0; color: #5e5e59;" th:text="#{mail.activity.when}">Cuándo</td>
+<td style="padding: 6px 0;" th:text="${when}">2 de diciembre de 2026, 10:00</td>
+</tr>
+<tr th:if="${companyName}">
+<td style="padding: 6px 24px 6px 0; color: #5e5e59;" th:text="#{mail.activity.company}">Empresa</td>
+<td style="padding: 6px 0;" th:text="${companyName}">Cerámicas del Turia S.L.</td>
+</tr>
+<tr th:if="${opportunityTitle}">
+<td style="padding: 6px 24px 6px 0; color: #5e5e59;" th:text="#{mail.activity.opportunity}">Oportunidad</td>
+<td style="padding: 6px 0;" th:text="${opportunityTitle}">Renovación de prensas</td>
+</tr>
+</table>
+<p th:if="${notes}" style="margin: 0 0 20px; white-space: pre-line;" th:text="${notes}">Notas.</p>
+<p style="margin: 0;" th:text="#{mail.activity.closing}">Cuando la hagas, márcala como hecha en Norte.</p>
+</div>
+</body>
+</html>
