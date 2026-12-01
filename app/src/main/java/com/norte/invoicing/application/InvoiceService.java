@@ -7,11 +7,14 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -145,6 +148,43 @@ public class InvoiceService {
 	@Transactional(readOnly = true)
 	public InvoiceView get(UUID id) {
 		return view(find(id));
+	}
+
+	/**
+	 * Cifras del inicio (paso 1.21), solo de emitidas y en la zona horaria de la empresa: lo facturado este mes, lo
+	 * pendiente, lo vencido y lo facturado en cada uno de los últimos seis meses.
+	 */
+	@Transactional(readOnly = true)
+	public Figures figures() {
+		LocalDate today = today();
+		YearMonth current = YearMonth.from(today);
+		YearMonth first = current.minusMonths(5);
+		var monthly = new LinkedHashMap<YearMonth, Money>();
+		for (int i = 0; i < 6; i++) {
+			monthly.put(first.plusMonths(i), Money.zero(Money.EUR));
+		}
+		int thisMonth = 0;
+		for (Invoice invoice : invoices.findIssuedSince(first.atDay(1))) {
+			YearMonth month = YearMonth.from(invoice.issueDate());
+			if (monthly.containsKey(month)) {
+				monthly.merge(month, invoice.total(), Money::plus);
+				if (month.equals(current)) {
+					thisMonth++;
+				}
+			}
+		}
+		Money outstanding = Money.zero(Money.EUR);
+		Money overdue = Money.zero(Money.EUR);
+		int overdueCount = 0;
+		for (Invoice invoice : invoices.findIssuedWithOutstanding()) {
+			outstanding = outstanding.plus(invoice.outstanding());
+			if (invoice.isOverdue(today)) {
+				overdue = overdue.plus(invoice.outstanding());
+				overdueCount++;
+			}
+		}
+		return new Figures(current, monthly.get(current), thisMonth, outstanding, overdue, overdueCount,
+				List.copyOf(monthly.entrySet()));
 	}
 
 	/** Nombre del cliente de cada factura de una página: el congelado al emitir o el actual de un borrador. */
@@ -589,6 +629,11 @@ public class InvoiceService {
 	/** Una línea tal como llega. {@code discount} es un porcentaje (0 a 100). */
 	public record LineInput(UUID productId, String description, BigDecimal quantity, String unit, BigDecimal unitPrice,
 			BigDecimal discount, UUID taxTypeId) {
+	}
+
+	/** Cifras de facturación del inicio; {@code monthly} va del mes más antiguo al actual. */
+	public record Figures(YearMonth month, Money invoicedThisMonth, int invoicesThisMonth, Money outstanding,
+			Money overdue, int overdueCount, List<Map.Entry<YearMonth, Money>> monthly) {
 	}
 
 	/** Un cobro tal como llega; {@code amount} en euros. */

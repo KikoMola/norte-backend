@@ -114,6 +114,29 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /invoices/summary:
+    get:
+      tags: [invoices]
+      operationId: getInvoiceSummary
+      summary: Cifras de facturación para el inicio
+      description: |
+        Solo facturas emitidas (paso 1.21): lo facturado en el mes en curso, lo pendiente de cobro, las vencidas y lo
+        facturado en cada uno de los últimos seis meses (el actual incluido), en la zona horaria de la empresa. Exige
+        `invoice:read`.
+      responses:
+        '200':
+          description: Cifras
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceSummaryFigures'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /invoices/{invoiceId}:
     parameters:
       - $ref: '#/components/parameters/InvoiceId'
@@ -2702,6 +2725,44 @@ components:
           type: boolean
         isDefault:
           type: boolean
+
+    InvoiceSummaryFigures:
+      type: object
+      required: [month, invoicedThisMonth, invoicesThisMonth, outstanding, overdue, overdueCount, monthly]
+      properties:
+        month:
+          type: string
+          description: Mes en curso, `AAAA-MM`.
+          pattern: '^\d{4}-\d{2}$'
+        invoicedThisMonth:
+          description: Suma de los totales de las facturas emitidas con fecha de este mes.
+          $ref: '#/components/schemas/Money'
+        invoicesThisMonth:
+          type: integer
+          format: int32
+        outstanding:
+          description: Lo que queda por cobrar de todas las emitidas.
+          $ref: '#/components/schemas/Money'
+        overdue:
+          description: Lo pendiente de las vencidas.
+          $ref: '#/components/schemas/Money'
+        overdueCount:
+          type: integer
+          format: int32
+        monthly:
+          type: array
+          description: Los últimos seis meses, del más antiguo al actual; un mes sin facturas va con cero.
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            required: [month, invoiced]
+            properties:
+              month:
+                type: string
+                pattern: '^\d{4}-\d{2}$'
+              invoiced:
+                $ref: '#/components/schemas/Money'
 
     InvoiceSeriesList:
       type: object

@@ -30,6 +30,8 @@ import com.norte.contract.model.InvoiceSeriesRefDto;
 import com.norte.contract.model.InvoiceStatusDto;
 import com.norte.contract.model.InvoiceSummaryCustomerDto;
 import com.norte.contract.model.InvoiceSummaryDto;
+import com.norte.contract.model.InvoiceSummaryFiguresDto;
+import com.norte.contract.model.InvoiceSummaryFiguresMonthlyInnerDto;
 import com.norte.contract.model.InvoiceTaxKindDto;
 import com.norte.contract.model.InvoiceTaxLineDto;
 import com.norte.contract.model.InvoiceTotalsDto;
@@ -156,6 +158,19 @@ class InvoicesController implements InvoicesApi {
 	@RequiresPermission(Permission.INVOICE_COLLECT)
 	public ResponseEntity<InvoiceDto> removeInvoicePayment(UUID invoiceId, UUID paymentId) {
 		return response(invoices.removePayment(invoiceId, paymentId), HttpStatus.OK);
+	}
+
+	@Override
+	@RequiresPermission(Permission.INVOICE_READ)
+	public ResponseEntity<InvoiceSummaryFiguresDto> getInvoiceSummary() {
+		InvoiceService.Figures figures = invoices.figures();
+		List<InvoiceSummaryFiguresMonthlyInnerDto> monthly = figures.monthly()
+			.stream()
+			.map(entry -> new InvoiceSummaryFiguresMonthlyInnerDto(entry.getKey().toString(), money(entry.getValue())))
+			.toList();
+		return ResponseEntity.ok(new InvoiceSummaryFiguresDto(figures.month().toString(),
+				money(figures.invoicedThisMonth()), figures.invoicesThisMonth(), money(figures.outstanding()),
+				money(figures.overdue()), figures.overdueCount(), monthly));
 	}
 
 	@Override
