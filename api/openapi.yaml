@@ -3546,7 +3546,8 @@ components:
         tenantId: 11111111-1111-1111-1111-111111111111
         roles: [admin, user]
         permissions: [company:read, company:edit, product:read, product:edit, settings:read, settings:edit,
-          invoice:read, invoice:edit, invoice:issue, invoice:send, invoice:collect]
+          invoice:read, invoice:edit, invoice:issue, invoice:send, invoice:collect, user:read,
+          opportunity:read, opportunity:edit]
         modules: [crm, invoicing]
     CompanyAcme:
       value:
