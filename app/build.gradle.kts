@@ -21,6 +21,7 @@ extra["springModulithVersion"] = "2.2.0"
 val archunitVersion = "1.5.1"
 val testcontainersKeycloakVersion = "4.4.1"
 val jqwikVersion = "1.10.2"
+val pdfboxVersion = "3.0.7"
 val awsSdkVersion = "2.59.9"
 
 dependencies {
@@ -33,6 +34,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
 	// Solo el motor, sin el starter: la API no devuelve vistas y el motor propio resuelve HTML y texto.
 	implementation("org.thymeleaf:thymeleaf-spring6")
+	implementation("org.apache.pdfbox:pdfbox:$pdfboxVersion")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.flywaydb:flyway-database-postgresql")

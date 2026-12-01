@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.norte.contract.model.ProblemDto;
 import com.norte.contract.model.ValidationErrorDto;
+import com.norte.shared.application.mail.MailDeliveryException;
 import com.norte.shared.domain.error.ConflictException;
 import com.norte.shared.domain.error.DomainException;
 import com.norte.shared.domain.error.ForbiddenException;
@@ -77,6 +78,14 @@ class ProblemAdvice {
 	@ExceptionHandler(ForbiddenException.class)
 	ResponseEntity<ProblemDto> forbidden(ForbiddenException ex) {
 		return domain(HttpStatus.FORBIDDEN, ex);
+	}
+
+	/** El servidor de correo no ha aceptado el mensaje (paso 1.16): no es culpa del usuario, puede reintentarlo. */
+	@ExceptionHandler(MailDeliveryException.class)
+	ResponseEntity<ProblemDto> mailDelivery(MailDeliveryException ex) {
+		log.warn("Mail delivery failed", ex);
+		return problems.response(problems.problem(HttpStatus.BAD_GATEWAY, "mail.delivery_failed",
+				"No se ha podido enviar el correo", "El servidor de correo no lo ha aceptado. Vuelve a intentarlo."));
 	}
 
 	@ExceptionHandler(AccessDeniedException.class)
