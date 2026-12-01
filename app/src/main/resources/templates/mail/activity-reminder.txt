@@ -1,0 +1,15 @@
+[(#{mail.activity.greeting(${ownerName})})]
+
+[(#{mail.activity.intro})]
+
+[(${kind})]: [(${subject})]
+[(#{mail.activity.when})]: [(${when})]
+[# th:if="${companyName}"][(#{mail.activity.company})]: [(${companyName})]
+[/][# th:if="${opportunityTitle}"][(#{mail.activity.opportunity})]: [(${opportunityTitle})]
+[/][# th:if="${notes}"]
+[(${notes})]
+[/]
+[(#{mail.activity.closing})]
+
+--
+[(#{mail.footer(${senderName})})]

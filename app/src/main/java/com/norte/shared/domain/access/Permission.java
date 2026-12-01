@@ -35,7 +35,10 @@ public enum Permission {
 	INVOICE_COLLECT("invoice:collect", BusinessModule.INVOICING),
 	OPPORTUNITY_READ("opportunity:read", BusinessModule.CRM),
 	/** Crear, editar, mover por el embudo, ganar, perder y reabrir. */
-	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM);
+	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM),
+	ACTIVITY_READ("activity:read", BusinessModule.CRM),
+	/** Registrar, cambiar, marcar como hechas y borrar actividades. */
+	ACTIVITY_EDIT("activity:edit", BusinessModule.CRM);
 
 	private final String code;
 

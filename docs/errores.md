@@ -149,11 +149,15 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `opportunity.closed` | 409 | Se intenta cambiar, mover, ganar o perder una oportunidad ganada o perdida: antes hay que reabrirla. |
 | `opportunity.not_closed` | 409 | Se intenta reabrir una oportunidad abierta. |
 | `opportunity_stage.in_use` | 409 | Se quita una etapa que tiene oportunidades abiertas. |
+| `activity.not_found` | 404 | La actividad no existe o es de otro tenant. |
 
 Validación (422, en `errors[]`): `opportunity.company.invalid`, `opportunity.contact.invalid` (no es de la empresa),
 `opportunity.owner.invalid` (no ha entrado nunca en Norte), `opportunity.stage.invalid`,
 `opportunity.probability.invalid`, `opportunity.loss_reason.invalid`, `opportunity_stage.count` (entre 1 y 12),
-`opportunity_stage.name.duplicate` y `opportunity_stage.unknown`.
+`opportunity_stage.name.duplicate` y `opportunity_stage.unknown`. Actividades: `activity.kind.invalid`,
+`activity.owner.invalid`, `activity.company.invalid`, `activity.contact.invalid`, `activity.contact.requires_company`,
+`activity.opportunity.invalid`, `activity.opportunity.other_company` y `activity.link.required` (sin empresa, contacto
+ni oportunidad).
 
 ## Añadir un código
 
