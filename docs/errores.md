@@ -92,7 +92,19 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `product.kind.invalid` | El tipo de producto no es `product` ni `service`. |
 | `product.unit.invalid` | La unidad no es una de las del contrato. |
 | `product.tax_type.invalid` | El `taxTypeId` no es un tipo de IVA del tenant (no existe, es de otro tenant o es una retención). |
-| `currency.unsupported` | En `unitPrice.currency` o `creditLimit.currency`: el importe no va en euros. |
+| `currency.unsupported` | En `unitPrice.currency`, `amount.currency` o `creditLimit.currency`: el importe no va en euros. |
+| `invoice.series.invalid` | La serie no existe o es de rectificativas. |
+| `invoice.customer.invalid` | El cliente no existe o no está marcado como cliente. |
+| `invoice.withholding.invalid` | `withholdingTaxTypeId` no es un tipo de retención del tenant. |
+| `invoice.tax_rate.missing` | Un tipo de IVA o de retención no tiene tramo vigente en la fecha de la factura. |
+| `invoice.lines.size` | Más de 200 líneas. |
+| `invoice.lines.empty` | Al emitir: la factura no tiene líneas. |
+| `invoice.line.quantity.invalid` | La cantidad es cero o tiene más de 4 decimales. |
+| `invoice.payment_method.missing` | Al emitir: ni la factura ni la empresa tienen forma de pago y no hay una por defecto. |
+| `invoice.email.missing` | Al enviar: el cliente no tiene correo y no se indica `to`. |
+| `payment.before_issue` | El cobro es anterior a la fecha de la factura. |
+| `payment.amount.invalid` | El cobro no es un importe mayor que cero en céntimos. |
+| `payment.amount.exceeds` | El cobro pasa de lo que queda por cobrar. |
 
 ## Códigos por módulo
 
@@ -118,6 +130,16 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | --- | --- | --- |
 | `product.not_found` | 404 | El producto no existe o es de otro tenant. |
 | `product.reference.duplicate` | 409 | Ya hay un producto con esa referencia en el tenant (sin distinguir mayúsculas). |
+
+### invoicing
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `invoice.not_found` | 404 | La factura no existe o es de otro tenant. |
+| `invoice.not_draft` | 409 | Se intenta cambiar, borrar o volver a emitir una factura emitida: se corrige con una rectificativa. |
+| `invoice.not_issued` | 409 | Se pide el PDF, el envío o un cobro de un borrador. |
+| `payment.not_found` | 404 | El cobro no existe o es de otra factura. |
+| `mail.delivery_failed` | 502 | El servidor de correo no ha aceptado el mensaje; se puede reintentar. |
 
 ## Añadir un código
 

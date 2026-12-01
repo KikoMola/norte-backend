@@ -30,8 +30,380 @@ tags:
     description: Formas de pago del tenant con sus vencimientos
   - name: products
     description: Catálogo de productos y servicios (módulo `catalog`)
+  - name: invoices
+    description: Facturas emitidas (módulo contratable `invoicing`)
 
 paths:
+  /invoices:
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: Lista las facturas
+      description: |
+        De la más reciente a la más antigua por fecha, con paginación por cursor. `q` busca en el número o en el nombre
+        del cliente de las emitidas. Exige `invoice:read` y el módulo `invoicing`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el cliente.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: '`all` (por defecto), `draft` o `issued`.'
+          schema:
+            type: string
+            enum: [all, draft, issued]
+            default: all
+      responses:
+        '200':
+          description: Página de facturas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Crea un borrador de factura
+      description: |
+        El borrador no tiene número: se le asigna al emitirlo. Los totales son una vista previa con los porcentajes
+        vigentes en su fecha. Exige `invoice:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceDraftInput'
+      responses:
+        '201':
+          description: Borrador creado
+          headers:
+            Location:
+              description: URL de la factura
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /invoices/{invoiceId}:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Detalle de una factura
+      description: Con líneas, desglose, vencimientos, cobros y registro de eventos. Exige `invoice:read`.
+      responses:
+        '200':
+          description: Factura
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [invoices]
+      operationId: updateInvoice
+      summary: Cambia un borrador
+      description: |
+        Sustituye todo el borrador. Una factura emitida no se cambia (409 `invoice.not_draft`): se corrige con una
+        rectificativa. Exige `invoice:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceDraftInput'
+      responses:
+        '200':
+          description: Borrador
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [invoices]
+      operationId: deleteInvoice
+      summary: Borra un borrador
+      description: Una factura emitida no se borra (409 `invoice.not_draft`). Exige `invoice:edit`.
+      responses:
+        '204':
+          description: Borrador borrado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /invoices/{invoiceId}/issue:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      tags: [invoices]
+      operationId: issueInvoice
+      summary: Emite un borrador
+      description: |
+        Le asigna el siguiente número de su serie y ejercicio, congela porcentajes, desglose, vencimientos y datos del
+        cliente, calcula su huella encadenada y genera el PDF. Desde entonces es inmutable. `If-Match` asegura que se
+        emite lo que el usuario ha revisado; `Idempotency-Key` evita emitir dos veces al reintentar. Exige
+        `invoice:issue`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Factura emitida
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /invoices/{invoiceId}/pdf:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    get:
+      tags: [invoices]
+      operationId: getInvoicePdf
+      summary: Enlace de descarga del PDF
+      description: |
+        URL firmada y de corta duración del PDF guardado al emitir. Un borrador no tiene PDF (409
+        `invoice.not_issued`). Exige `invoice:read`.
+      responses:
+        '200':
+          description: Enlace de descarga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /invoices/{invoiceId}/send:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      tags: [invoices]
+      operationId: sendInvoice
+      summary: Envía la factura por correo
+      description: |
+        Al correo del cliente o a `to`, con el PDF adjunto, desde el nombre de la empresa y con respuesta a su correo.
+        Exige `invoice:send`. Si el servidor de correo no la acepta, 502 `mail.delivery_failed`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceSendInput'
+      responses:
+        '200':
+          description: Factura enviada
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /invoices/{invoiceId}/payments:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      tags: [invoices]
+      operationId: collectInvoice
+      summary: Registra un cobro
+      description: |
+        Cobro total o parcial de una factura emitida (paso 1.17). No puede pasar de lo pendiente. Exige
+        `invoice:collect`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoicePaymentInput'
+      responses:
+        '201':
+          description: Cobro registrado; devuelve la factura
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /invoices/{invoiceId}/payments/{paymentId}:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+      - $ref: '#/components/parameters/PaymentId'
+    delete:
+      tags: [invoices]
+      operationId: removeInvoicePayment
+      summary: Deshace un cobro
+      description: Para corregir un cobro registrado por error. Queda en el registro de eventos. Exige `invoice:collect`.
+      responses:
+        '200':
+          description: Cobro deshecho; devuelve la factura
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /settings/invoice-series:
+    get:
+      tags: [invoices]
+      operationId: listInvoiceSeries
+      summary: Series de facturación
+      description: Primero las de facturas y luego las de rectificativas. Exige `invoice:read`.
+      responses:
+        '200':
+          description: Series
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceSeriesList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /products:
     get:
       tags: [products]
@@ -1113,6 +1485,22 @@ components:
         type: string
         format: uuid
 
+    InvoiceId:
+      name: invoiceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    PaymentId:
+      name: paymentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
   responses:
     BadRequest:
       description: Petición mal formada (parámetros o JSON inválidos)
@@ -1164,6 +1552,12 @@ components:
           examples:
             invalidTaxId:
               $ref: '#/components/examples/ProblemInvalidTaxId'
+    BadGateway:
+      description: Un servicio externo (el servidor de correo) no ha aceptado la operación
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     UnexpectedError:
       description: Error inesperado
       content:
@@ -1908,6 +2302,415 @@ components:
             $ref: '#/components/schemas/Product'
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
+
+    Quantity:
+      type: string
+      description: Cantidad como string decimal (hasta 4 decimales). Negativa solo en rectificativas; nunca cero.
+      pattern: '^-?\d{1,15}(\.\d{1,4})?$'
+      examples: ['1', '2.5']
+
+    InvoiceLineInput:
+      type: object
+      additionalProperties: false
+      required: [description, quantity, unit, unitPrice, taxTypeId]
+      properties:
+        productId:
+          type: [string, 'null']
+          format: uuid
+          description: Producto del catálogo del que sale la línea; solo informativo, la línea guarda sus propios datos.
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+        unitPrice:
+          description: Precio unitario sin impuestos, en euros, hasta 4 decimales.
+          $ref: '#/components/schemas/Money'
+        discount:
+          description: Descuento de la línea en porcentaje.
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+        taxTypeId:
+          type: string
+          format: uuid
+          description: Tipo de IVA (clase `vat`).
+
+    InvoiceLine:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceLineInput'
+        - type: object
+          required: [vatRate, surchargeRate, base]
+          properties:
+            vatRate:
+              $ref: '#/components/schemas/Rate'
+            surchargeRate:
+              $ref: '#/components/schemas/Rate'
+            base:
+              description: '`cantidad × precio × (1 − descuento)` en céntimos (ADR 0010).'
+              $ref: '#/components/schemas/Money'
+
+    InvoiceDraftInput:
+      type: object
+      additionalProperties: false
+      required: [issueDate, customerId, lines]
+      properties:
+        seriesId:
+          type: [string, 'null']
+          format: uuid
+          description: Serie de facturas; sin ella, la por defecto.
+        issueDate:
+          type: string
+          format: date
+          description: Fecha de la factura; decide los porcentajes vigentes y el ejercicio.
+        customerId:
+          type: string
+          format: uuid
+          description: Empresa marcada como cliente.
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+          description: Sin ella, al emitir se usa la de la empresa o, si no tiene, la por defecto.
+        withholdingTaxTypeId:
+          type: [string, 'null']
+          format: uuid
+          description: Retención de IRPF (tipo de clase `withholding`), sobre la suma de las bases.
+        equivalenceSurcharge:
+          type: boolean
+          default: false
+          description: El cliente está en el recargo de equivalencia.
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          maxItems: 200
+          description: Puede ir vacía mientras es borrador; para emitir hace falta al menos una.
+          items:
+            $ref: '#/components/schemas/InvoiceLineInput'
+
+    InvoiceStatus:
+      type: string
+      description: '`draft`: sin número, se puede cambiar. `issued`: con número, inmutable.'
+      enum: [draft, issued]
+
+    InvoicePaymentStatus:
+      type: string
+      enum: [unpaid, partial, paid]
+
+    InvoiceTaxKind:
+      type: string
+      enum: [vat, surcharge, withholding]
+
+    InvoiceTaxLine:
+      type: object
+      description: Fila del desglose. La retención resta del total.
+      required: [kind, rate, base, amount]
+      properties:
+        kind:
+          $ref: '#/components/schemas/InvoiceTaxKind'
+        rate:
+          $ref: '#/components/schemas/Rate'
+        base:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+
+    InvoiceTotals:
+      type: object
+      required: [base, vat, surcharge, withholding, total, paid, outstanding]
+      properties:
+        base:
+          $ref: '#/components/schemas/Money'
+        vat:
+          $ref: '#/components/schemas/Money'
+        surcharge:
+          $ref: '#/components/schemas/Money'
+        withholding:
+          $ref: '#/components/schemas/Money'
+        total:
+          description: '`base + vat + surcharge − withholding`.'
+          $ref: '#/components/schemas/Money'
+        paid:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+
+    InvoiceCustomer:
+      type: object
+      description: En una emitida, los datos congelados al emitir; en un borrador, los actuales de la empresa.
+      required: [id, name, taxId, address]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        taxId:
+          type: string
+        email:
+          type: [string, 'null']
+        address:
+          $ref: '#/components/schemas/PostalAddress'
+
+    InvoiceDue:
+      type: object
+      required: [date, amount]
+      properties:
+        date:
+          type: string
+          format: date
+        amount:
+          $ref: '#/components/schemas/Money'
+
+    InvoicePayment:
+      type: object
+      required: [id, paidOn, amount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        paidOn:
+          type: string
+          format: date
+        amount:
+          $ref: '#/components/schemas/Money'
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+        note:
+          type: [string, 'null']
+
+    InvoiceEventKind:
+      type: string
+      enum: [created, updated, issued, sent, payment, payment_removed]
+
+    InvoiceEvent:
+      type: object
+      required: [kind, occurredAt]
+      properties:
+        kind:
+          $ref: '#/components/schemas/InvoiceEventKind'
+        occurredAt:
+          type: string
+          format: date-time
+        actor:
+          type: object
+          description: Usuario que lo hizo. Falta si lo hizo un proceso del sistema.
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        detail:
+          type: [string, 'null']
+          description: Número al emitir, importe del cobro o correo al que se envió.
+
+    InvoiceSeriesRef:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+
+    Invoice:
+      type: object
+      required: [id, status, series, issueDate, customer, equivalenceSurcharge, lines, taxes, totals, paymentStatus,
+        overdue, dueDates, payments, events, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        series:
+          $ref: '#/components/schemas/InvoiceSeriesRef'
+        number:
+          type: [string, 'null']
+          description: '`F2026-00001`; `null` en un borrador.'
+        issueDate:
+          type: string
+          format: date
+        customer:
+          $ref: '#/components/schemas/InvoiceCustomer'
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+        paymentMethodName:
+          type: [string, 'null']
+          description: Nombre de la forma de pago al emitir.
+        withholdingTaxTypeId:
+          type: [string, 'null']
+          format: uuid
+        equivalenceSurcharge:
+          type: boolean
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+        taxes:
+          type: array
+          description: Desglose guardado al emitir; en un borrador, calculado al vuelo.
+          items:
+            $ref: '#/components/schemas/InvoiceTaxLine'
+        totals:
+          $ref: '#/components/schemas/InvoiceTotals'
+        paymentStatus:
+          $ref: '#/components/schemas/InvoicePaymentStatus'
+        overdue:
+          type: boolean
+          description: Emitida, con algo pendiente y un vencimiento sin cubrir ya pasado.
+        dueDates:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceDue'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoicePayment'
+        events:
+          type: array
+          description: Registro de eventos, del más antiguo al más reciente.
+          items:
+            $ref: '#/components/schemas/InvoiceEvent'
+        hash:
+          type: [string, 'null']
+          description: Huella SHA-256 encadenada (ADR 0010); solo en una emitida.
+        issuedAt:
+          type: [string, 'null']
+          format: date-time
+        sentAt:
+          type: [string, 'null']
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    InvoiceSummary:
+      type: object
+      required: [id, status, issueDate, customer, total, outstanding, paymentStatus, overdue]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        number:
+          type: [string, 'null']
+        issueDate:
+          type: string
+          format: date
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        total:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+        paymentStatus:
+          $ref: '#/components/schemas/InvoicePaymentStatus'
+        overdue:
+          type: boolean
+        nextDueDate:
+          type: [string, 'null']
+          format: date
+          description: Primer vencimiento aún sin cubrir.
+
+    InvoicePage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    InvoiceSendInput:
+      type: object
+      additionalProperties: false
+      properties:
+        to:
+          type: [string, 'null']
+          maxLength: 254
+          description: Sin él, al correo del cliente.
+        message:
+          type: [string, 'null']
+          maxLength: 1000
+          description: Texto que se añade al correo.
+
+    InvoicePaymentInput:
+      type: object
+      additionalProperties: false
+      required: [paidOn, amount]
+      properties:
+        paidOn:
+          type: string
+          format: date
+        amount:
+          description: En euros y céntimos; no puede pasar de lo pendiente.
+          $ref: '#/components/schemas/Money'
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+        note:
+          type: [string, 'null']
+          maxLength: 200
+
+    DownloadLink:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+
+    InvoiceSeries:
+      type: object
+      required: [id, code, name, isRectifying, isDefault]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        isRectifying:
+          type: boolean
+        isDefault:
+          type: boolean
+
+    InvoiceSeriesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceSeries'
 
   examples:
     MeAna:
