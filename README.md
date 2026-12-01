@@ -71,6 +71,7 @@ Usuarios de prueba del realm `norte` (contraseña = usuario):
 | --- | --- |
 | `ana` | `11111111-1111-1111-1111-111111111111` |
 | `bruno` | `22222222-2222-2222-2222-222222222222` |
+| `erika` | `33333333-3333-3333-3333-333333333333`, solo facturación (sin CRM) |
 
 > Todas las contraseñas y los secretos de los clientes `norte-bff` y `norte-provisioner` de este repositorio son
 > **solo para desarrollo**. En producción llegan por variables de entorno.

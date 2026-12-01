@@ -162,6 +162,30 @@
       ]
     },
     {
+      "username": "erika",
+      "email": "erika@soloerp.test",
+      "firstName": "Erika",
+      "lastName": "Ruiz",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {
+        "tenant_id": [
+          "33333333-3333-3333-3333-333333333333"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "erika",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin",
+        "user"
+      ]
+    },
+    {
       "username": "service-account-norte-provisioner",
       "enabled": true,
       "serviceAccountClientId": "norte-provisioner",
