@@ -141,6 +141,20 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `payment.not_found` | 404 | El cobro no existe o es de otra factura. |
 | `mail.delivery_failed` | 502 | El servidor de correo no ha aceptado el mensaje; se puede reintentar. |
 
+### crm
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `opportunity.not_found` | 404 | La oportunidad no existe o es de otro tenant. |
+| `opportunity.closed` | 409 | Se intenta cambiar, mover, ganar o perder una oportunidad ganada o perdida: antes hay que reabrirla. |
+| `opportunity.not_closed` | 409 | Se intenta reabrir una oportunidad abierta. |
+| `opportunity_stage.in_use` | 409 | Se quita una etapa que tiene oportunidades abiertas. |
+
+Validación (422, en `errors[]`): `opportunity.company.invalid`, `opportunity.contact.invalid` (no es de la empresa),
+`opportunity.owner.invalid` (no ha entrado nunca en Norte), `opportunity.stage.invalid`,
+`opportunity.probability.invalid`, `opportunity.loss_reason.invalid`, `opportunity_stage.count` (entre 1 y 12),
+`opportunity_stage.name.duplicate` y `opportunity_stage.unknown`.
+
 ## Añadir un código
 
 1. Lanza una excepción de `com.norte.shared.domain.error` (`NotFoundException`, `ConflictException`,

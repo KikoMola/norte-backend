@@ -192,7 +192,7 @@ public class CompanyService {
 	}
 
 	/** Busca por nombre o NIF sin distinguir mayúsculas; los comodines de LIKE del texto se escapan. */
-	private static Specification<Company> matching(String query) {
+	static Specification<Company> matching(String query) {
 		String escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 		String name = "%" + escaped.toLowerCase(Locale.ROOT) + "%";
 		String taxId = "%" + escaped.toUpperCase(Locale.ROOT).replaceAll("[\\s.\\-]", "") + "%";
