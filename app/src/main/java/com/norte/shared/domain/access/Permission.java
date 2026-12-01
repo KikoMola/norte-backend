@@ -22,6 +22,8 @@ public enum Permission {
 
 	SETTINGS_READ("settings:read", null),
 	SETTINGS_EDIT("settings:edit", null),
+	/** Ver a los compañeros para asignarles trabajo (paso 2.5). */
+	USER_READ("user:read", null),
 
 	INVOICE_READ("invoice:read", BusinessModule.INVOICING),
 	/** Crear y modificar borradores. */
@@ -30,7 +32,10 @@ public enum Permission {
 	INVOICE_ISSUE("invoice:issue", BusinessModule.INVOICING),
 	INVOICE_SEND("invoice:send", BusinessModule.INVOICING),
 	/** Registrar cobros. */
-	INVOICE_COLLECT("invoice:collect", BusinessModule.INVOICING);
+	INVOICE_COLLECT("invoice:collect", BusinessModule.INVOICING),
+	OPPORTUNITY_READ("opportunity:read", BusinessModule.CRM),
+	/** Crear, editar, mover por el embudo, ganar, perder y reabrir. */
+	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM);
 
 	private final String code;
 

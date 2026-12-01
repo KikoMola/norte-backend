@@ -32,6 +32,10 @@ tags:
     description: Catálogo de productos y servicios (módulo `catalog`)
   - name: invoices
     description: Facturas emitidas (módulo contratable `invoicing`)
+  - name: users
+    description: Usuarios del tenant
+  - name: opportunities
+    description: Oportunidades y embudo de ventas (módulo contratable `crm`)
 
 paths:
   /invoices:
@@ -1418,6 +1422,480 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Usuarios del tenant
+      description: |
+        Los usuarios que han entrado alguna vez en Norte (se apuntan al pedir `GET /me`), por nombre. Sirve para
+        elegir un responsable. Exige `user:read`.
+      responses:
+        '200':
+          description: Usuarios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities:
+    get:
+      tags: [opportunities]
+      operationId: listOpportunities
+      summary: Lista las oportunidades
+      description: |
+        Por cierre previsto (las más próximas primero), con paginación por cursor. `q` busca en el título o en el nombre
+        de la empresa. Por defecto solo las abiertas. Exige `opportunity:read` y el módulo `crm`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el título o la empresa.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: '`open` (por defecto), `won`, `lost` o `all`.'
+          schema:
+            type: string
+            enum: [open, won, lost, all]
+            default: open
+        - name: stageId
+          in: query
+          description: Solo las de esta etapa.
+          schema:
+            type: string
+            format: uuid
+        - name: companyId
+          in: query
+          description: Solo las de esta empresa.
+          schema:
+            type: string
+            format: uuid
+        - name: ownerId
+          in: query
+          description: Solo las de este responsable.
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: Página de oportunidades
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunityPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [opportunities]
+      operationId: createOpportunity
+      summary: Crea una oportunidad
+      description: |
+        Nace abierta en la etapa indicada y, si no se da probabilidad, con la de la etapa. Exige `opportunity:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityInput'
+      responses:
+        '201':
+          description: Oportunidad creada
+          headers:
+            Location:
+              description: URL de la oportunidad creada
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/summary:
+    get:
+      tags: [opportunities]
+      operationId: getOpportunitySummary
+      summary: Resumen del embudo
+      description: |
+        Para cada etapa, las oportunidades abiertas, su importe y su importe ponderado por probabilidad; el total
+        abierto, y lo ganado y perdido en el mes en curso (zona horaria de la empresa). Exige `opportunity:read`.
+      parameters:
+        - name: ownerId
+          in: query
+          description: Solo las de este responsable.
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunitySummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/{opportunityId}:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    get:
+      tags: [opportunities]
+      operationId: getOpportunity
+      summary: Detalle de una oportunidad
+      description: Exige `opportunity:read`.
+      responses:
+        '200':
+          description: Oportunidad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [opportunities]
+      operationId: updateOpportunity
+      summary: Cambia una oportunidad
+      description: |
+        Sustituye sus datos. Una cerrada (ganada o perdida) no se cambia (409 `opportunity.closed`): antes hay que
+        reabrirla. Exige `opportunity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityInput'
+      responses:
+        '200':
+          description: Oportunidad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/{opportunityId}/move:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    post:
+      tags: [opportunities]
+      operationId: moveOpportunity
+      summary: Cambia de etapa una oportunidad abierta
+      description: Toma la probabilidad de la etapa nueva. Es lo que hace el embudo al arrastrar. Exige `opportunity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityMove'
+      responses:
+        '200':
+          description: Oportunidad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/{opportunityId}/win:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    post:
+      tags: [opportunities]
+      operationId: winOpportunity
+      summary: Da por ganada una oportunidad
+      description: Pasa a ganada con probabilidad 100 y publica `OpportunityWon`. Exige `opportunity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityWin'
+      responses:
+        '200':
+          description: Oportunidad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/{opportunityId}/lose:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    post:
+      tags: [opportunities]
+      operationId: loseOpportunity
+      summary: Da por perdida una oportunidad
+      description: Pasa a perdida con su motivo y probabilidad 0 y publica `OpportunityLost`. Exige `opportunity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityLoss'
+      responses:
+        '200':
+          description: Oportunidad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/{opportunityId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    post:
+      tags: [opportunities]
+      operationId: reopenOpportunity
+      summary: Reabre una oportunidad cerrada
+      description: Vuelve a abierta en la etapa en que se cerró, con la probabilidad de esa etapa. Exige `opportunity:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Oportunidad
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /opportunities/{opportunityId}/history:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    get:
+      tags: [opportunities]
+      operationId: listOpportunityHistory
+      summary: Historial de cambios de una oportunidad
+      description: Exige `opportunity:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Página del historial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /settings/opportunity-stages:
+    get:
+      tags: [opportunities]
+      operationId: listOpportunityStages
+      summary: Etapas del embudo
+      description: En su orden. Exige `opportunity:read`.
+      responses:
+        '200':
+          description: Etapas
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunityStageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [opportunities]
+      operationId: replaceOpportunityStages
+      summary: Cambia las etapas del embudo
+      description: |
+        Sustituye la lista entera, en el orden dado: las que traen `id` se renombran o cambian de probabilidad, las que
+        no lo traen se crean y las que faltan se borran. No se puede borrar una etapa con oportunidades abiertas (409
+        `opportunity_stage.in_use`). Entre 1 y 12 etapas. Exige `settings:edit` e `If-Match` (el ETag del GET).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityStageListInput'
+      responses:
+        '200':
+          description: Etapas
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunityStageList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1518,6 +1996,14 @@ components:
 
     PaymentId:
       name: paymentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    OpportunityId:
+      name: opportunityId
       in: path
       required: true
       schema:
@@ -2772,6 +3258,283 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InvoiceSeries'
+
+    User:
+      type: object
+      required: [id, username, name]
+      properties:
+        id:
+          type: string
+          description: Identificador en Keycloak (`sub`).
+        username:
+          type: string
+        name:
+          type: string
+          description: Nombre para mostrar; el usuario si no tiene nombre.
+        email:
+          type: [string, 'null']
+          format: email
+
+    UserList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+
+    OpportunityStatus:
+      type: string
+      description: '`open`: en el embudo. `won`: ganada. `lost`: perdida.'
+      enum: [open, won, lost]
+
+    OpportunityLossReason:
+      type: string
+      description: Por qué se perdió.
+      enum: [price, competitor, timing, no_budget, no_decision, no_response, other]
+
+    OpportunityInput:
+      type: object
+      additionalProperties: false
+      required: [title, companyId, amount, expectedCloseDate, ownerId, stageId]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          examples: [Renovación de prensas, línea 2]
+        companyId:
+          type: string
+          format: uuid
+        contactId:
+          type: [string, 'null']
+          format: uuid
+          description: Persona de contacto; tiene que ser de la misma empresa.
+        amount:
+          description: Importe previsto sin impuestos, en euros.
+          $ref: '#/components/schemas/Money'
+        probability:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: Porcentaje de que se gane. Sin valor, el de la etapa.
+        expectedCloseDate:
+          type: string
+          format: date
+        ownerId:
+          type: string
+          maxLength: 64
+          description: Usuario responsable (de `GET /users`).
+        stageId:
+          type: string
+          format: uuid
+          description: Etapa; al editar una abierta también la cambia.
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+
+    Opportunity:
+      type: object
+      required: [id, title, companyId, companyName, amount, probability, weightedAmount, expectedCloseDate, ownerId,
+        ownerName, stageId, stageName, status, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        companyId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        contactId:
+          type: [string, 'null']
+          format: uuid
+        contactName:
+          type: [string, 'null']
+        amount:
+          $ref: '#/components/schemas/Money'
+        probability:
+          type: integer
+          format: int32
+        weightedAmount:
+          description: Importe por probabilidad, redondeado a céntimos.
+          $ref: '#/components/schemas/Money'
+        expectedCloseDate:
+          type: string
+          format: date
+        ownerId:
+          type: string
+        ownerName:
+          type: string
+        stageId:
+          type: string
+          format: uuid
+          description: Etapa actual; si está cerrada, la etapa en la que se cerró.
+        stageName:
+          type: string
+        status:
+          $ref: '#/components/schemas/OpportunityStatus'
+        closedAt:
+          type: [string, 'null']
+          format: date-time
+        lossReason:
+          oneOf:
+            - $ref: '#/components/schemas/OpportunityLossReason'
+            - type: 'null'
+        closeNote:
+          type: [string, 'null']
+        description:
+          type: [string, 'null']
+        version:
+          type: integer
+          format: int64
+          description: La misma versión que el ETag, para mover desde el embudo sin pedir antes el detalle.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OpportunityPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opportunity'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    OpportunityMove:
+      type: object
+      additionalProperties: false
+      required: [stageId]
+      properties:
+        stageId:
+          type: string
+          format: uuid
+
+    OpportunityWin:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: [string, 'null']
+          maxLength: 1000
+
+    OpportunityLoss:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/OpportunityLossReason'
+        note:
+          type: [string, 'null']
+          maxLength: 1000
+
+    OpportunityFigures:
+      type: object
+      required: [count, amount, weightedAmount]
+      properties:
+        count:
+          type: integer
+          format: int32
+        amount:
+          $ref: '#/components/schemas/Money'
+        weightedAmount:
+          $ref: '#/components/schemas/Money'
+
+    OpportunityStageFigures:
+      allOf:
+        - $ref: '#/components/schemas/OpportunityFigures'
+        - type: object
+          required: [stageId, stageName]
+          properties:
+            stageId:
+              type: string
+              format: uuid
+            stageName:
+              type: string
+
+    OpportunitySummary:
+      type: object
+      required: [stages, open, wonThisMonth, lostThisMonth]
+      properties:
+        stages:
+          type: array
+          description: Una entrada por etapa, en su orden, aunque esté vacía.
+          items:
+            $ref: '#/components/schemas/OpportunityStageFigures'
+        open:
+          $ref: '#/components/schemas/OpportunityFigures'
+        wonThisMonth:
+          $ref: '#/components/schemas/OpportunityFigures'
+        lostThisMonth:
+          $ref: '#/components/schemas/OpportunityFigures'
+
+    OpportunityStageInput:
+      type: object
+      additionalProperties: false
+      required: [name, probability]
+      properties:
+        id:
+          type: [string, 'null']
+          format: uuid
+          description: Sin id, etapa nueva.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        probability:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+
+    OpportunityStage:
+      type: object
+      required: [id, name, probability, openCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        probability:
+          type: integer
+          format: int32
+        openCount:
+          type: integer
+          format: int32
+          description: Oportunidades abiertas en ella; con alguna no se puede borrar.
+
+    OpportunityStageListInput:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/OpportunityStageInput'
+
+    OpportunityStageList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpportunityStage'
 
   examples:
     MeAna:

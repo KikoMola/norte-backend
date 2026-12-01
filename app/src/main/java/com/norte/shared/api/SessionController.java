@@ -8,6 +8,7 @@ import com.norte.contract.model.MeDto;
 import com.norte.shared.application.AccessService;
 import com.norte.shared.application.CurrentUser;
 import com.norte.shared.application.TenantContext;
+import com.norte.shared.application.users.TenantUsers;
 import com.norte.shared.domain.access.BusinessModule;
 import com.norte.shared.domain.access.Permission;
 import com.norte.shared.domain.access.TenantAccess;
@@ -20,15 +21,22 @@ class SessionController implements SessionApi {
 
 	private final AccessService accessService;
 
-	SessionController(AccessService accessService) {
+	private final TenantUsers users;
+
+	SessionController(AccessService accessService, TenantUsers users) {
 		this.accessService = accessService;
+		this.users = users;
 	}
 
-	/** Sin {@code RequiresPermission}: cualquier usuario autenticado puede saber quién es y qué puede hacer. */
+	/**
+	 * Sin {@code RequiresPermission}: cualquier usuario autenticado puede saber quién es y qué puede hacer. De paso
+	 * queda apuntado entre los usuarios del tenant (paso 2.5), para que se le pueda asignar trabajo.
+	 */
 	@Override
 	public ResponseEntity<MeDto> getMe() {
 		CurrentUser user = TenantContext.currentUser()
 			.orElseThrow(() -> new IllegalStateException("Authenticated request without user"));
+		users.touch(user);
 		TenantAccess access = accessService.current();
 		List<String> permissions = access.permissions().stream().map(Permission::code).sorted().toList();
 		List<BusinessModuleDto> modules = access.modules()
