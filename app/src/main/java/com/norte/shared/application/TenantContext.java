@@ -6,7 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.Callable;
+
+import org.slf4j.MDC;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,8 +17,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 /**
  * Tenant y usuario de la ejecución actual.
  *
- * <p>En una petición HTTP salen del JWT. Para procesos sin petición (tareas programadas, tests) se puede fijar un
- * tenant con {@link #callAs(UUID, Callable)}, que usa un {@link ScopedValue} y por tanto funciona con hilos virtuales.
+ * <p>En una petición HTTP salen del JWT. Para procesos sin petición (oyentes asíncronos, trabajos de JobRunr, tests) se
+ * fija un tenant con {@link #callAs(UUID, ScopedValue.CallableOp)}, que usa un {@link ScopedValue} y por tanto funciona
+ * con hilos virtuales. Los oyentes de eventos {@link TenantScoped} lo hacen solos (paso 2.1).
  *
  * <p>El tenant de aquí es el que se fija en PostgreSQL con {@code SET LOCAL app.tenant_id} al empezar cada transacción
  * (ver {@code TenantAwareJpaTransactionManager}).
@@ -25,6 +27,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 public final class TenantContext {
 
 	public static final String TENANT_CLAIM = "tenant_id";
+
+	/** Clave del tenant en el MDC de los logs (paso 0.18). */
+	public static final String MDC_TENANT = "tenantId";
 
 	private static final ScopedValue<UUID> TENANT_OVERRIDE = ScopedValue.newInstance();
 
@@ -51,14 +56,32 @@ public final class TenantContext {
 				tenantId, realmRoles(jwt))));
 	}
 
-	/** Ejecuta {@code task} con {@code tenantId} como tenant actual, aunque no haya petición HTTP. */
-	public static <T> T callAs(UUID tenantId, Callable<T> task) throws Exception {
-		return ScopedValue.where(TENANT_OVERRIDE, tenantId).call(task::call);
+	/**
+	 * Ejecuta {@code task} con {@code tenantId} como tenant actual, aunque no haya petición HTTP. También lo deja en el
+	 * MDC, para que los logs del trabajo lleven su {@code tenantId} como los de una petición.
+	 */
+	public static <T, X extends Throwable> T callAs(UUID tenantId, ScopedValue.CallableOp<T, X> task) throws X {
+		String previous = MDC.get(MDC_TENANT);
+		MDC.put(MDC_TENANT, tenantId.toString());
+		try {
+			return ScopedValue.where(TENANT_OVERRIDE, tenantId).call(task);
+		}
+		finally {
+			if (previous == null) {
+				MDC.remove(MDC_TENANT);
+			}
+			else {
+				MDC.put(MDC_TENANT, previous);
+			}
+		}
 	}
 
-	/** Variante de {@link #callAs(UUID, Callable)} sin valor de retorno. */
+	/** Variante de {@link #callAs(UUID, ScopedValue.CallableOp)} sin valor de retorno. */
 	public static void runAs(UUID tenantId, Runnable task) {
-		ScopedValue.where(TENANT_OVERRIDE, tenantId).run(task);
+		callAs(tenantId, () -> {
+			task.run();
+			return null;
+		});
 	}
 
 	/** Lee y valida el claim {@code tenant_id}: tiene que ser un UUID. */

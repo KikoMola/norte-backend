@@ -26,7 +26,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 class TenantFilter extends OncePerRequestFilter {
 
-	static final String MDC_TENANT = "tenantId";
+	static final String MDC_TENANT = TenantContext.MDC_TENANT;
 
 	private final Problems problems;
 
