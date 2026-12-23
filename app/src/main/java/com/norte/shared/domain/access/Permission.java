@@ -51,6 +51,11 @@ public enum Permission {
 	/** Registrar pagos. */
 	SUPPLIER_INVOICE_PAY("supplier-invoice:pay", BusinessModule.PURCHASING),
 
+	/** Vencimientos, bancos, mandatos y remesas. */
+	TREASURY_READ("treasury:read", BusinessModule.TREASURY),
+	/** Cobrar y pagar vencimientos, remesar, importar extractos y conciliar. */
+	TREASURY_EDIT("treasury:edit", BusinessModule.TREASURY),
+
 	OPPORTUNITY_READ("opportunity:read", BusinessModule.CRM),
 	/** Crear, editar, mover por el embudo, ganar, perder y reabrir. */
 	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM),

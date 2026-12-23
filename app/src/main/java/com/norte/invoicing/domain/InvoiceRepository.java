@@ -15,6 +15,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
 	@Query("select i from Invoice i where i.status = 'issued' and i.issueDate >= :from")
 	List<Invoice> findIssuedSince(LocalDate from);
 
+	@Query("select i.id from Invoice i where i.status = 'issued' order by i.issueDate, i.fullNumber")
+	List<UUID> findIssuedIds();
+
 	/** Emitidas con algo por cobrar. */
 	@Query("select i from Invoice i where i.status = 'issued' and i.paidTotal < i.total")
 	List<Invoice> findIssuedWithOutstanding();

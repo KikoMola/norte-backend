@@ -71,6 +71,11 @@ public record Money(BigDecimal amount, Currency currency) implements Comparable<
 		return new Money(amount.subtract(other.amount), currency);
 	}
 
+	/** Sin signo: cuánto, entre o salga. */
+	public Money abs() {
+		return isNegative() ? negate() : this;
+	}
+
 	public Money negate() {
 		return new Money(amount.negate(), currency);
 	}

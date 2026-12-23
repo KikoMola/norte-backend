@@ -91,6 +91,23 @@ public abstract class ApiTest extends IntegrationTest {
 			.formatted(productId == null ? "null" : "\"" + productId + "\"", quantity, price, vat());
 	}
 
+	/** Factura emitida de una línea al 21 %. */
+	protected String issuedInvoice(String customer, String base) throws Exception {
+		String id = id(postAs("/invoices", """
+				{"customerId": "%s", "issueDate": "2026-11-02", "lines": [%s]}""".formatted(customer, line(null, "1", base))));
+		actAs("/invoices/" + id + "/issue", 0);
+		return id;
+	}
+
+	/** Factura de proveedor registrada de una línea al 21 %. */
+	protected String registeredBill(String base) throws Exception {
+		String id = id(postAs("/supplier-invoices", """
+				{"supplierId": "%s", "supplierNumber": "A-77", "issueDate": "2026-11-05", "lines": [%s]}"""
+			.formatted(supplier(), line(null, "1", base))));
+		actAs("/supplier-invoices/" + id + "/register", 0);
+		return id;
+	}
+
 	protected static String money(String amount) {
 		return "{\"amount\": \"" + amount + "\", \"currency\": \"EUR\"}";
 	}

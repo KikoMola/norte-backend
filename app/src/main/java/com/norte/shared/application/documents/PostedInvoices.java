@@ -22,6 +22,9 @@ public interface PostedInvoices {
 	/** La factura si está en firme: emitida o registrada. Un borrador o una anulada no aparecen. */
 	Optional<PostedInvoice> find(UUID invoiceId);
 
+	/** Todas las que están en firme, para ponerse al día al empezar a usar el módulo. */
+	List<UUID> ids();
+
 	/** Apunta un cobro o un pago. Valida lo mismo que hacerlo desde la factura. */
 	UUID settle(UUID invoiceId, LocalDate date, Money amount, UUID paymentMethodId, String note);
 
