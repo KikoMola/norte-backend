@@ -230,6 +230,17 @@ archivar), `journal_entry.lines.count`, `journal_entry.account.invalid`, `journa
 `journal_entry.unbalanced`, `journal_entry.date.locked`, `period.invalid`, `accounting_lock.invalid` y
 `accounting_lock.year_closed`.
 
+### inventory
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `warehouse.not_found` | 404 | El almacén no existe o es de otro tenant. |
+| `stock.product.not_found` | 404 | El producto no existe, es de otro tenant o no se almacena. |
+
+Validación (422, en `errors[]`): `warehouse.name.duplicate`, `warehouse.default` (siempre hay uno principal, sin
+archivar), `warehouse.not_empty`, `warehouse.invalid`, `stock.product.invalid`, `stock.insufficient` y
+`stock_transfer.same_warehouse`.
+
 ### crm
 
 | Código | Estado | Cuándo |
