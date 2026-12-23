@@ -14,6 +14,8 @@ edita: si la decisión cambia, se escribe uno nuevo que lo sustituye y se marca 
 | [0007](0007-despliegue-inicial.md) | Docker Compose en un servidor | 0.7 | Aceptado |
 | [0008](0008-alcance-normativo.md) | Alcance normativo abierto hasta el hito 6 | 0.8 | Propuesto |
 | [0009](0009-dos-repositorios.md) | Backend y frontend en repositorios separados | 0.9 | Aceptado |
+| [0010](0010-redondeo-y-numeracion-de-facturas.md) | Redondeo de los totales y numeración de las facturas | 1.13 | Aceptado |
+| [0011](0011-nucleo-de-documentos.md) | Núcleo común de documentos | 3.1 | Aceptado |
 
 ## Plantilla
 

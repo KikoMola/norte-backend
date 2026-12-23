@@ -11,9 +11,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.norte.invoicing.domain.InvoiceCalculator.TaxLine;
-import com.norte.invoicing.domain.InvoiceCalculator.Totals;
-import com.norte.invoicing.domain.InvoiceLine.LineData;
+import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
+import com.norte.shared.domain.pricing.DocumentCalculator.Totals;
+import com.norte.shared.domain.pricing.LineData;
 import com.norte.shared.domain.Money;
 import com.norte.shared.domain.error.ConflictException;
 import com.norte.shared.domain.payment.PaymentTerms.Due;

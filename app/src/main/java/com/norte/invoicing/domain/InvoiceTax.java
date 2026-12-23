@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
-import com.norte.invoicing.domain.InvoiceCalculator.TaxLine;
+import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
 import com.norte.shared.domain.Money;
 import com.norte.shared.domain.Percentage;
 import jakarta.persistence.Column;
