@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.core.GrantedAuthority;
@@ -116,7 +117,20 @@ public abstract class IntegrationTest {
 					select format('%I.%I', schemaname, tablename) from pg_tables
 					where schemaname in ('shared', 'parties', 'catalog', 'crm', 'sales', 'invoicing', 'inventory',
 					                     'purchasing', 'treasury', 'accounting', 'hr')""", String.class);
-			owner.execute("TRUNCATE " + String.join(", ", tables));
+			String truncate = "TRUNCATE " + String.join(", ", tables);
+			// Los oyentes de eventos del test anterior son asíncronos y pueden seguir escribiendo: si PostgreSQL rompe
+			// el bloqueo mutuo por este lado, al repetir ya han terminado.
+			for (int attempt = 1;; attempt++) {
+				try {
+					owner.execute(truncate);
+					return;
+				}
+				catch (PessimisticLockingFailureException deadlock) {
+					if (attempt == 5) {
+						throw deadlock;
+					}
+				}
+			}
 		}
 
 		/**
