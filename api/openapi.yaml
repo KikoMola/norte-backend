@@ -52,6 +52,12 @@ tags:
     description: Recepciones (módulo contratable `purchasing`)
   - name: supplier-invoices
     description: Facturas de proveedor (módulo contratable `purchasing`)
+  - name: due-items
+    description: Vencimientos de cobro y de pago, y previsión (módulo contratable `treasury`)
+  - name: bank-accounts
+    description: Cuentas bancarias, extractos y conciliación (módulo contratable `treasury`)
+  - name: direct-debits
+    description: Mandatos y remesas de recibos SEPA (módulo contratable `treasury`)
   - name: search
     description: Búsqueda global de la paleta de comandos
 
@@ -3815,6 +3821,722 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /due-items:
+    get:
+      tags: [due-items]
+      operationId: listDueItems
+      summary: Vencimientos de cobro y de pago
+      description: |
+        Los de las facturas emitidas y las de proveedor registradas, del más antiguo al más nuevo. Exige
+        `treasury:read` y el módulo `treasury`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o la empresa.
+          schema:
+            type: string
+            maxLength: 100
+        - name: direction
+          in: query
+          description: |
+            `receivable` (cobros), `payable` (pagos) o `all`.
+          schema:
+            type: string
+            enum: [all, receivable, payable]
+            default: all
+        - name: status
+          in: query
+          description: |
+            `open` (con algo pendiente, por defecto), `overdue`, `settled` o `all`.
+          schema:
+            type: string
+            enum: [open, overdue, settled, all]
+            default: open
+      responses:
+        '200':
+          description: Página de vencimientos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueItemPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /due-items/{dueItemId}/settle:
+    parameters:
+      - $ref: '#/components/parameters/DueItemId'
+    post:
+      tags: [due-items]
+      operationId: settleDueItem
+      summary: Registra su cobro o su pago
+      description: Queda apuntado en la factura, y cubre primero su vencimiento más antiguo. Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoicePaymentInput'
+      responses:
+        '200':
+          description: Vencimiento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /treasury/forecast:
+    get:
+      tags: [due-items]
+      operationId: getTreasuryForecast
+      summary: Previsión de caja
+      description: Parte del saldo de las cuentas y suma, semana a semana, lo que vence. Exige `treasury:read`.
+      parameters:
+        - name: weeks
+          in: query
+          description: Cuántas semanas.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 26
+            default: 8
+      responses:
+        '200':
+          description: Previsión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreasuryForecast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-accounts:
+    get:
+      tags: [bank-accounts]
+      operationId: listBankAccounts
+      summary: Cuentas bancarias
+      description: Con su saldo. Exige `treasury:read`.
+      responses:
+        '200':
+          description: Cuentas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccountList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [bank-accounts]
+      operationId: createBankAccount
+      summary: Crea una cuenta bancaria
+      description: Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankAccountInput'
+      responses:
+        '201':
+          description: Cuenta creada
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-accounts/{bankAccountId}:
+    parameters:
+      - $ref: '#/components/parameters/BankAccountId'
+    get:
+      tags: [bank-accounts]
+      operationId: getBankAccount
+      summary: Detalle de una cuenta
+      description: Exige `treasury:read`.
+      responses:
+        '200':
+          description: Cuenta
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [bank-accounts]
+      operationId: updateBankAccount
+      summary: Cambia una cuenta
+      description: Exige `treasury:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankAccountInput'
+      responses:
+        '200':
+          description: Cuenta
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-accounts/{bankAccountId}/statements:
+    parameters:
+      - $ref: '#/components/parameters/BankAccountId'
+    post:
+      tags: [bank-accounts]
+      operationId: importBankStatement
+      summary: Importa un extracto
+      description: |
+        Un fichero en formato Norma 43 (AEB). Los movimientos que ya estaban no se repiten. Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankStatementInput'
+      responses:
+        '200':
+          description: Extracto importado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankStatementResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-accounts/{bankAccountId}/transactions:
+    parameters:
+      - $ref: '#/components/parameters/BankAccountId'
+    get:
+      tags: [bank-accounts]
+      operationId: listBankTransactions
+      summary: Movimientos de una cuenta
+      description: Del más reciente al más antiguo. Exige `treasury:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          description: |
+            `pending` (sin conciliar), `reconciled`, `dismissed` o `all` (por defecto).
+          schema:
+            type: string
+            enum: [all, pending, reconciled, dismissed]
+            default: all
+      responses:
+        '200':
+          description: Página de movimientos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankTransactionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-transactions/{bankTransactionId}:
+    parameters:
+      - $ref: '#/components/parameters/BankTransactionId'
+    get:
+      tags: [bank-accounts]
+      operationId: getBankTransaction
+      summary: Movimiento con propuestas
+      description: |
+        Si está sin conciliar, trae los vencimientos y remesas con los que podría corresponderse, del más probable al
+        menos. Exige `treasury:read`.
+      responses:
+        '200':
+          description: Movimiento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankTransactionDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-transactions/{bankTransactionId}/reconcile:
+    parameters:
+      - $ref: '#/components/parameters/BankTransactionId'
+    post:
+      tags: [bank-accounts]
+      operationId: reconcileBankTransaction
+      summary: Concilia un movimiento
+      description: |
+        Con uno o varios vencimientos (registra su cobro o pago en la fecha del movimiento) o con una remesa. Lo
+        pendiente de lo elegido tiene que sumar el importe; si es un solo vencimiento, puede ser un cobro parcial.
+        Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReconciliationInput'
+      responses:
+        '200':
+          description: Movimiento conciliado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankTransactionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-transactions/{bankTransactionId}/dismiss:
+    parameters:
+      - $ref: '#/components/parameters/BankTransactionId'
+    post:
+      tags: [bank-accounts]
+      operationId: dismissBankTransaction
+      summary: Aparta un movimiento
+      description: No corresponde a ninguna factura, como una comisión o un traspaso. Exige `treasury:edit`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DismissalInput'
+      responses:
+        '200':
+          description: Movimiento apartado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankTransactionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /bank-transactions/{bankTransactionId}/undo:
+    parameters:
+      - $ref: '#/components/parameters/BankTransactionId'
+    post:
+      tags: [bank-accounts]
+      operationId: undoBankTransaction
+      summary: Deshace la conciliación
+      description: Quita los cobros o pagos que creó y vuelve a estar pendiente. Exige `treasury:edit`.
+      responses:
+        '200':
+          description: Movimiento pendiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankTransactionDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-mandates:
+    get:
+      tags: [direct-debits]
+      operationId: listDirectDebitMandates
+      summary: Mandatos SEPA
+      description: Autorizaciones de los clientes para cobrarles por recibo, por cliente. Exige `treasury:read`.
+      parameters:
+        - name: companyId
+          in: query
+          description: Solo los de esta empresa.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Mandatos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitMandateList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [direct-debits]
+      operationId: createDirectDebitMandate
+      summary: Da de alta un mandato
+      description: Un cliente tiene como mucho uno activo; si ya tenía, se revoca. Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectDebitMandateInput'
+      responses:
+        '201':
+          description: Mandato creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitMandate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-mandates/{mandateId}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/MandateId'
+    post:
+      tags: [direct-debits]
+      operationId: revokeDirectDebitMandate
+      summary: Revoca un mandato
+      description: Exige `treasury:edit`.
+      responses:
+        '200':
+          description: Mandato revocado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitMandate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-batches:
+    get:
+      tags: [direct-debits]
+      operationId: listDirectDebitBatches
+      summary: Remesas de recibos
+      description: De la más reciente a la más antigua. Exige `treasury:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Página de remesas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitBatchPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [direct-debits]
+      operationId: createDirectDebitBatch
+      summary: Crea una remesa
+      description: Con vencimientos de cobro pendientes de clientes con mandato activo. Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectDebitBatchInput'
+      responses:
+        '201':
+          description: Remesa creada
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitBatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-batches/{batchId}:
+    parameters:
+      - $ref: '#/components/parameters/BatchId'
+    get:
+      tags: [direct-debits]
+      operationId: getDirectDebitBatch
+      summary: Detalle de una remesa
+      description: Exige `treasury:read`.
+      responses:
+        '200':
+          description: Remesa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitBatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [direct-debits]
+      operationId: deleteDirectDebitBatch
+      summary: Borra una remesa
+      description: Mientras no se haya cobrado. Exige `treasury:edit`.
+      responses:
+        '204':
+          description: Remesa borrada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-batches/{batchId}/file:
+    parameters:
+      - $ref: '#/components/parameters/BatchId'
+    get:
+      tags: [direct-debits]
+      operationId: getDirectDebitFile
+      summary: Fichero para el banco
+      description: Enlace de descarga del XML SEPA `pain.008.001.02`. Exige `treasury:read`.
+      responses:
+        '200':
+          description: Enlace de descarga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-batches/{batchId}/settle:
+    parameters:
+      - $ref: '#/components/parameters/BatchId'
+    post:
+      tags: [direct-debits]
+      operationId: settleDirectDebitBatch
+      summary: Marca la remesa como cobrada
+      description: Registra el cobro de todos sus recibos en la fecha de cargo. Exige `treasury:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Remesa cobrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitBatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /direct-debit-batches/{batchId}/items/{dueItemId}/return:
+    parameters:
+      - $ref: '#/components/parameters/BatchId'
+      - $ref: '#/components/parameters/DueItemId'
+    post:
+      tags: [direct-debits]
+      operationId: returnDirectDebit
+      summary: Devuelve un recibo
+      description: |
+        El banco lo ha devuelto: se quita su cobro y vuelve a estar pendiente. Exige `treasury:edit`.
+      responses:
+        '200':
+          description: Remesa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitBatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /search:
     get:
       tags: [search]
@@ -3874,6 +4596,51 @@ components:
         example: '"3"'
 
   parameters:
+    BankAccountId:
+      name: bankAccountId
+      in: path
+      required: true
+      description: Identificador de la cuenta bancaria.
+      schema:
+        type: string
+        format: uuid
+
+    DueItemId:
+      name: dueItemId
+      in: path
+      required: true
+      description: Identificador del vencimiento.
+      schema:
+        type: string
+        format: uuid
+
+    MandateId:
+      name: mandateId
+      in: path
+      required: true
+      description: Identificador del mandato.
+      schema:
+        type: string
+        format: uuid
+
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      description: Identificador de la remesa.
+      schema:
+        type: string
+        format: uuid
+
+    BankTransactionId:
+      name: bankTransactionId
+      in: path
+      required: true
+      description: Identificador del movimiento bancario.
+      schema:
+        type: string
+        format: uuid
+
     PurchaseOrderId:
       name: purchaseOrderId
       in: path
@@ -6742,6 +7509,455 @@ components:
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
 
+    DueDirection:
+      type: string
+      description: |
+        `receivable`, a cobrar; `payable`, a pagar.
+      enum: [receivable, payable]
+
+    DueItem:
+      type: object
+      required: [id, direction, invoice, party, dueDate, amount, outstanding, means, overdue, hasMandate]
+      properties:
+        id:
+          type: string
+          format: uuid
+        direction:
+          $ref: '#/components/schemas/DueDirection'
+        invoice:
+          description: La factura emitida o, si es un pago, la de proveedor.
+          $ref: '#/components/schemas/DocumentRef'
+        party:
+          $ref: '#/components/schemas/PartyRef'
+        dueDate:
+          type: string
+          format: date
+        amount:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+        means:
+          $ref: '#/components/schemas/PaymentMeans'
+        overdue:
+          type: boolean
+        hasMandate:
+          description: El cliente tiene un mandato activo, así que se puede remesar.
+          type: boolean
+        batch:
+          description: La remesa sin cobrar en la que está.
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+
+    DueItemPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueItem'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    TreasuryForecastWeek:
+      type: object
+      required: [from, to, receivable, payable, balance]
+      properties:
+        from:
+          description: Lunes; la primera semana empieza hoy.
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        receivable:
+          $ref: '#/components/schemas/Money'
+        payable:
+          $ref: '#/components/schemas/Money'
+        balance:
+          description: Saldo previsto al final de la semana.
+          $ref: '#/components/schemas/Money'
+
+    TreasuryForecast:
+      type: object
+      required: [balance, overdueReceivable, overduePayable, weeks]
+      properties:
+        balance:
+          description: Saldo de las cuentas hoy.
+          $ref: '#/components/schemas/Money'
+        overdueReceivable:
+          description: Vencido y sin cobrar; no se suma a ninguna semana.
+          $ref: '#/components/schemas/Money'
+        overduePayable:
+          description: Vencido y sin pagar; se cuenta en la primera semana.
+          $ref: '#/components/schemas/Money'
+        weeks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreasuryForecastWeek'
+
+    BankAccountInput:
+      type: object
+      additionalProperties: false
+      required: [name, iban, openingBalance, openingDate]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        iban:
+          description: Con o sin espacios.
+          type: string
+          minLength: 1
+          maxLength: 42
+        bic:
+          type: [string, 'null']
+          maxLength: 11
+        creditorId:
+          description: Identificador del acreedor SEPA; hace falta para remesar.
+          type: [string, 'null']
+          maxLength: 35
+        openingBalance:
+          description: Saldo al empezar a usarla en Norte.
+          $ref: '#/components/schemas/Money'
+        openingDate:
+          description: Los movimientos anteriores no cuentan para el saldo.
+          type: string
+          format: date
+        archived:
+          type: boolean
+          default: false
+
+    BankAccount:
+      type: object
+      required: [id, name, iban, openingBalance, openingDate, archived, balance, pendingTransactions, createdAt,
+        updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        iban:
+          type: string
+        bic:
+          type: [string, 'null']
+        creditorId:
+          type: [string, 'null']
+        openingBalance:
+          $ref: '#/components/schemas/Money'
+        openingDate:
+          type: string
+          format: date
+        archived:
+          type: boolean
+        balance:
+          $ref: '#/components/schemas/Money'
+        pendingTransactions:
+          description: Movimientos sin conciliar.
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    BankAccountList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankAccount'
+
+    BankStatementInput:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content:
+          description: El texto del fichero.
+          type: string
+          minLength: 1
+          maxLength: 2000000
+
+    BankStatementResult:
+      type: object
+      required: [imported, skipped]
+      properties:
+        imported:
+          type: integer
+          format: int32
+        skipped:
+          description: Movimientos que ya estaban.
+          type: integer
+          format: int32
+
+    BankTransactionStatus:
+      type: string
+      description: |
+        `dismissed`, apartado: no corresponde a ninguna factura.
+      enum: [pending, reconciled, dismissed]
+
+    BankTransaction:
+      type: object
+      required: [id, operationDate, valueDate, amount, concept, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        operationDate:
+          type: string
+          format: date
+        valueDate:
+          type: string
+          format: date
+        amount:
+          description: Positivo si entra dinero.
+          $ref: '#/components/schemas/Money'
+        concept:
+          type: string
+        status:
+          $ref: '#/components/schemas/BankTransactionStatus'
+        note:
+          type: [string, 'null']
+
+    BankTransactionPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankTransaction'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    BankTransactionDetail:
+      type: object
+      required: [transaction, bankAccountId, matches, suggestedDueItems, suggestedBatches]
+      properties:
+        transaction:
+          $ref: '#/components/schemas/BankTransaction'
+        bankAccountId:
+          type: string
+          format: uuid
+        matches:
+          description: Con qué se ha conciliado.
+          type: array
+          items:
+            $ref: '#/components/schemas/BankTransactionMatch'
+        suggestedDueItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueItem'
+        suggestedBatches:
+          type: array
+          items:
+            $ref: '#/components/schemas/DirectDebitBatchSummary'
+
+    BankTransactionMatch:
+      type: object
+      required: [direction, amount]
+      properties:
+        direction:
+          $ref: '#/components/schemas/DueDirection'
+        invoice:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        batch:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        amount:
+          $ref: '#/components/schemas/Money'
+
+    ReconciliationInput:
+      type: object
+      description: O vencimientos o una remesa.
+      additionalProperties: false
+      properties:
+        dueItemIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        batchId:
+          type: [string, 'null']
+          format: uuid
+
+    DismissalInput:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: [string, 'null']
+          maxLength: 200
+
+    DirectDebitMandateInput:
+      type: object
+      additionalProperties: false
+      required: [companyId, reference, iban, signedOn]
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        reference:
+          description: Referencia única del mandato.
+          type: string
+          minLength: 1
+          maxLength: 35
+        iban:
+          type: string
+          minLength: 1
+          maxLength: 42
+        signedOn:
+          type: string
+          format: date
+
+    DirectDebitMandate:
+      type: object
+      required: [id, company, reference, iban, signedOn, active, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        company:
+          $ref: '#/components/schemas/PartyRef'
+        reference:
+          type: string
+        iban:
+          type: string
+        signedOn:
+          type: string
+          format: date
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    DirectDebitMandateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DirectDebitMandate'
+
+    DirectDebitBatchStatus:
+      type: string
+      description: |
+        `settled`, cobrada.
+      enum: [open, settled]
+
+    DirectDebitBatchInput:
+      type: object
+      additionalProperties: false
+      required: [bankAccountId, chargeDate, dueItemIds]
+      properties:
+        bankAccountId:
+          description: Cuenta de abono, con identificador de acreedor.
+          type: string
+          format: uuid
+        chargeDate:
+          description: Cuándo se carga a los clientes.
+          type: string
+          format: date
+        dueItemIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+
+    DirectDebitBatchItem:
+      type: object
+      required: [dueItemId, invoice, customer, amount, returned]
+      properties:
+        dueItemId:
+          type: string
+          format: uuid
+        invoice:
+          $ref: '#/components/schemas/DocumentRef'
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        amount:
+          $ref: '#/components/schemas/Money'
+        returned:
+          type: boolean
+
+    DirectDebitBatch:
+      type: object
+      required: [id, number, status, bankAccount, chargeDate, total, items, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `RM2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/DirectDebitBatchStatus'
+        bankAccount:
+          description: La cuenta, por su nombre.
+          $ref: '#/components/schemas/PartyRef'
+        chargeDate:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DirectDebitBatchItem'
+        createdAt:
+          type: string
+          format: date-time
+
+    DirectDebitBatchSummary:
+      type: object
+      required: [id, number, status, chargeDate, total, itemCount, returnedCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/DirectDebitBatchStatus'
+        chargeDate:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+        itemCount:
+          type: integer
+          format: int32
+        returnedCount:
+          type: integer
+          format: int32
+
+    DirectDebitBatchPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DirectDebitBatchSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
     SearchKind:
       type: string
       enum: [company, contact, opportunity, quote, sales_order, invoice, purchase_order, supplier_invoice]
@@ -6788,8 +8004,9 @@ components:
           invoice:read, invoice:edit, invoice:issue, invoice:send, invoice:collect, user:read,
           quote:read, quote:edit, sales-order:read, sales-order:edit,
           purchase-order:read, purchase-order:edit, supplier-invoice:read, supplier-invoice:edit, supplier-invoice:pay,
+          treasury:read, treasury:edit,
           opportunity:read, opportunity:edit, activity:read, activity:edit]
-        modules: [crm, sales, invoicing, purchasing]
+        modules: [crm, sales, invoicing, purchasing, treasury]
     CompanyAcme:
       value:
         id: 0b6f1c3e-9a43-4d0e-8f1e-7f6a2b1c9d10

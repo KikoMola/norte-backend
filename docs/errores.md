@@ -186,6 +186,32 @@ mismos códigos que las de una factura.
 Validación (422, en `errors[]`): `purchase.supplier.invalid` (no existe o no es proveedor) y
 `supplier_invoice.order.invalid`. Los pagos usan los mismos códigos que los cobros de una factura.
 
+### treasury
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `due_item.not_found` | 404 | El vencimiento no existe, es de otro tenant o no es de esa remesa. |
+| `due_item.in_batch` | 409 | Se intenta cobrar a mano un vencimiento que está en una remesa sin cobrar. |
+| `bank_account.not_found` | 404 | La cuenta no existe o es de otro tenant. |
+| `bank_transaction.not_found` | 404 | El movimiento no existe o es de otro tenant. |
+| `bank_transaction.not_pending` | 409 | Se intenta conciliar o apartar un movimiento ya conciliado o apartado. |
+| `bank_transaction.pending` | 409 | Se intenta deshacer un movimiento que está pendiente. |
+| `mandate.not_found` | 404 | El mandato no existe o es de otro tenant. |
+| `mandate.revoked` | 409 | El mandato ya está revocado. |
+| `batch.not_found` | 404 | La remesa no existe o es de otro tenant. |
+| `batch.settled` | 409 | Se intenta borrar o cobrar una remesa ya cobrada. |
+| `batch.item.changed` | 409 | Una factura de la remesa ya se ha cobrado por otro lado. |
+| `batch.item.not_collected` | 409 | Se intenta devolver un recibo sin cobrar o ya devuelto. |
+| `batch.reconciled` | 409 | La remesa ya está conciliada con otro movimiento. |
+| `batch.returned` | 409 | No se puede deshacer una remesa con recibos devueltos. |
+| `batch.creditor_id.missing` | 409, 422 | La cuenta no tiene identificador de acreedor. |
+
+Validación (422, en `errors[]`): `bank_account.iban.duplicate`, `iban.invalid`, `bic.invalid`, `creditor_id.invalid`,
+`bank_statement.invalid` (no es un Norma 43 correcto), `bank_statement.other_account`, `mandate.reference.duplicate`,
+`mandate.reference.invalid`, `date.future`, `batch.charge_date.past`, `batch.item.invalid` (no es un cobro pendiente o
+está en otra remesa), `batch.item.no_mandate`, `reconciliation.target`, `reconciliation.item.invalid` y
+`reconciliation.amount.mismatch`.
+
 ### crm
 
 | Código | Estado | Cuándo |

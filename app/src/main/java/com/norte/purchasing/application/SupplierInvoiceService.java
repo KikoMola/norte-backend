@@ -220,6 +220,12 @@ public class SupplierInvoiceService implements SupplierInvoices {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public List<UUID> ids() {
+		return invoices.findRegisteredIds();
+	}
+
+	@Override
 	@Transactional
 	public UUID settle(UUID invoiceId, LocalDate date, Money amount, UUID paymentMethodId, String note) {
 		return addPayment(invoiceId, date, amount.amount(), paymentMethodId, note).id();

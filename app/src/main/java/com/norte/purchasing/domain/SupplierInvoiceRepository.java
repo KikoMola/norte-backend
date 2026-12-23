@@ -13,6 +13,9 @@ public interface SupplierInvoiceRepository
 
 	List<SupplierInvoice> findByPurchaseOrderIdOrderByCreatedAtAsc(UUID purchaseOrderId);
 
+	@Query("select i.id from SupplierInvoice i where i.status = 'registered' order by i.issueDate, i.number")
+	List<UUID> findRegisteredIds();
+
 	/** Si ese proveedor ya nos ha mandado esa factura; las anuladas no cuentan. */
 	@Query("""
 			select count(i) > 0 from SupplierInvoice i

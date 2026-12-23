@@ -1,6 +1,7 @@
 package com.norte.invoicing.application;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,6 +54,12 @@ class IssuedInvoiceDirectory implements IssuedInvoices {
 								paymentMethods.meansOf(payment.paymentMethodId().orElse(null)).orElse(null)))
 						.toList(),
 					paymentMethods.meansOf(invoice.paymentMethodId().orElse(null)).orElse(Means.OTHER)));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<UUID> ids() {
+		return invoices.findIssuedIds();
 	}
 
 	@Override
