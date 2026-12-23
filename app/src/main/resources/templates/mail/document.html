@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!--/*
+  Envío de un documento con su PDF adjunto (pasos 3.3 y 4.1).
+  Variables: kind (quote o purchase_order), partyName, number, date, total, until (opcional), message (opcional), ya
+  formateadas.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{mail/layout.html :: layout(~{::title}, ~{::#content})}">
+<head>
+<title th:text="#{mail.document.__${kind}__.subject(${number}, ${senderName})}">Presupuesto P2026-00001 de Acme Ibérica S.L.</title>
+</head>
+<body>
+<div id="content">
+<p style="margin: 0 0 16px;" th:text="#{mail.document.greeting(${partyName})}">Hola, Cerámicas del Turia:</p>
+<p style="margin: 0 0 20px;" th:text="#{mail.document.__${kind}__.intro(${number}, ${date})}">Adjuntamos el presupuesto P2026-00001, con fecha 25 nov 2026.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 20px; border-collapse: collapse;">
+<tr>
+<td style="padding: 6px 24px 6px 0; color: #5e5e59;" th:text="#{mail.document.total}">Importe total</td>
+<td style="padding: 6px 0; font-weight: bold;" th:text="${total}">1.210,00 €</td>
+</tr>
+<tr th:if="${until}">
+<td style="padding: 6px 24px 6px 0; color: #5e5e59;" th:text="#{mail.document.__${kind}__.until}">Vencimiento</td>
+<td style="padding: 6px 0;" th:text="${until}">25 dic 2026</td>
+</tr>
+</table>
+<p th:if="${message}" style="margin: 0 0 20px; white-space: pre-line;" th:text="${message}">Mensaje del emisor.</p>
+<p style="margin: 0 0 20px;" th:text="#{mail.document.questions}">Si tiene alguna pregunta, responda a este correo.</p>
+<p style="margin: 0;"><span th:text="#{mail.signature}">Un saludo,</span><br><span th:text="${senderName}">Acme Ibérica S.L.</span></p>
+</div>
+</body>
+</html>

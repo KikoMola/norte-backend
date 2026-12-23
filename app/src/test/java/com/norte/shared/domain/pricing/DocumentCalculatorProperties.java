@@ -1,4 +1,4 @@
-package com.norte.invoicing.domain;
+package com.norte.shared.domain.pricing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,10 +6,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
-import com.norte.invoicing.domain.InvoiceCalculator.Line;
-import com.norte.invoicing.domain.InvoiceCalculator.TaxLine;
-import com.norte.invoicing.domain.InvoiceCalculator.TaxLine.Kind;
-import com.norte.invoicing.domain.InvoiceCalculator.Totals;
+import com.norte.shared.domain.pricing.DocumentCalculator.Line;
+import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
+import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine.Kind;
+import com.norte.shared.domain.pricing.DocumentCalculator.Totals;
 import com.norte.shared.domain.Money;
 import com.norte.shared.domain.Percentage;
 import net.jqwik.api.Arbitraries;
@@ -22,7 +22,7 @@ import net.jqwik.api.Provide;
 
 
 /** Totales de una factura con el redondeo del ADR 0010 (pasos 1.16 y 1.20). */
-class InvoiceCalculatorProperties {
+class DocumentCalculatorProperties {
 
 	private static final Percentage GENERAL = Percentage.of(21);
 
@@ -35,7 +35,7 @@ class InvoiceCalculatorProperties {
 	@Example
 	void groupsTheBasesByRateAndRoundsEachQuotaOnce() {
 		// Tres líneas al 21 % que, redondeando por línea, darían un céntimo más (0,07 × 3 = 0,21 frente a 0,20).
-		Totals totals = InvoiceCalculator.calculate(List.of(line("1", "0.33", GENERAL), line("1", "0.33", GENERAL),
+		Totals totals = DocumentCalculator.calculate(List.of(line("1", "0.33", GENERAL), line("1", "0.33", GENERAL),
 				line("1", "0.33", GENERAL), line("2", "15.50", REDUCED)), false, Optional.empty());
 
 		assertThat(totals.taxes()).containsExactly(
@@ -48,7 +48,7 @@ class InvoiceCalculatorProperties {
 
 	@Example
 	void addsTheEquivalenceSurchargeOfEachRateWhenTheCustomerIsUnderIt() {
-		Totals totals = InvoiceCalculator.calculate(List.of(
+		Totals totals = DocumentCalculator.calculate(List.of(
 				new Line(new BigDecimal("10"), Money.euros("100"), Percentage.ZERO, GENERAL, Percentage.of("5.2")),
 				new Line(new BigDecimal("5"), Money.euros("20"), Percentage.ZERO, SUPER_REDUCED, Percentage.of("0.5"))),
 				true, Optional.empty());
@@ -63,7 +63,7 @@ class InvoiceCalculatorProperties {
 
 	@Example
 	void withoutTheSurchargeRegimeTheSurchargeRatesAreIgnored() {
-		Totals totals = InvoiceCalculator.calculate(List.of(
+		Totals totals = DocumentCalculator.calculate(List.of(
 				new Line(BigDecimal.ONE, Money.euros("100"), Percentage.ZERO, GENERAL, Percentage.of("5.2"))), false,
 				Optional.empty());
 
@@ -73,7 +73,7 @@ class InvoiceCalculatorProperties {
 
 	@Example
 	void theWithholdingIsOnTheSumOfTheBasesAndSubtracts() {
-		Totals totals = InvoiceCalculator.calculate(
+		Totals totals = DocumentCalculator.calculate(
 				List.of(line("10", "60", GENERAL), line("1", "33.33", GENERAL)), false, Optional.of(Percentage.of(15)));
 
 		assertThat(totals.base()).isEqualTo(Money.euros("633.33"));
@@ -95,7 +95,7 @@ class InvoiceCalculatorProperties {
 
 	@Example
 	void aRectifyingLineWithANegativeQuantityGivesNegativeTotals() {
-		Totals totals = InvoiceCalculator.calculate(List.of(line("-2", "50", GENERAL)), false, Optional.empty());
+		Totals totals = DocumentCalculator.calculate(List.of(line("-2", "50", GENERAL)), false, Optional.empty());
 
 		assertThat(totals.base()).isEqualTo(Money.euros("-100.00"));
 		assertThat(totals.vat()).isEqualTo(Money.euros("-21.00"));
@@ -105,7 +105,7 @@ class InvoiceCalculatorProperties {
 	@Property
 	void everyAmountIsInCentsAndTheTotalAddsUp(@ForAll("lineLists") List<Line> lines,
 			@ForAll boolean surcharge, @ForAll("withholdings") Optional<Percentage> withholding) {
-		Totals totals = InvoiceCalculator.calculate(lines, surcharge, withholding);
+		Totals totals = DocumentCalculator.calculate(lines, surcharge, withholding);
 
 		assertThat(List.of(totals.base(), totals.vat(), totals.surcharge(), totals.withholding(), totals.total()))
 			.allSatisfy(amount -> assertThat(amount.isRounded()).isTrue());
@@ -117,7 +117,7 @@ class InvoiceCalculatorProperties {
 	@Property
 	void eachQuotaIsWithinHalfACentOfItsExactValue(@ForAll("lineLists") List<Line> lines,
 			@ForAll boolean surcharge, @ForAll("withholdings") Optional<Percentage> withholding) {
-		Totals totals = InvoiceCalculator.calculate(lines, surcharge, withholding);
+		Totals totals = DocumentCalculator.calculate(lines, surcharge, withholding);
 
 		assertThat(totals.taxes()).allSatisfy(tax -> {
 			BigDecimal exact = tax.base().amount().multiply(tax.rate().fraction());
@@ -128,8 +128,8 @@ class InvoiceCalculatorProperties {
 	@Property
 	void theVatOfEachRateIsTheSameWhateverTheOrderOfTheLines(
 			@ForAll("lineLists") List<Line> lines) {
-		Totals forward = InvoiceCalculator.calculate(lines, true, Optional.empty());
-		Totals backward = InvoiceCalculator.calculate(lines.reversed(), true, Optional.empty());
+		Totals forward = DocumentCalculator.calculate(lines, true, Optional.empty());
+		Totals backward = DocumentCalculator.calculate(lines.reversed(), true, Optional.empty());
 
 		assertThat(backward.total()).isEqualTo(forward.total());
 		assertThat(backward.taxes()).containsExactlyInAnyOrderElementsOf(forward.taxes());

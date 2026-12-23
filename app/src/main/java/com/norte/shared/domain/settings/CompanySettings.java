@@ -1,6 +1,7 @@
 package com.norte.shared.domain.settings;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
@@ -101,6 +102,14 @@ public class CompanySettings {
 		this.logoPath = Objects.requireNonNull(path, "path");
 		this.logoContentType = Objects.requireNonNull(contentType, "contentType");
 		touch(now);
+	}
+
+	/**
+	 * Ejercicio de una fecha según el mes de inicio (paso 1.9): con inicio en julio, el 3 de marzo de 2027 es del
+	 * ejercicio 2026.
+	 */
+	public int fiscalYearOf(LocalDate date) {
+		return date.getMonthValue() >= fiscalYearStartMonth ? date.getYear() : date.getYear() - 1;
 	}
 
 	public void removeLogo(Instant now) {

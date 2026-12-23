@@ -1,4 +1,4 @@
-package com.norte.invoicing.domain;
+package com.norte.shared.domain.pricing;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -12,19 +12,19 @@ import com.norte.shared.domain.Money;
 import com.norte.shared.domain.Percentage;
 
 /**
- * Totales de una factura con el redondeo del ADR 0010: la base de cada línea se redondea a céntimos una vez; las bases
+ * Totales de un documento (presupuesto, pedido, factura…) con el redondeo del ADR 0010: la base de cada línea se redondea a céntimos una vez; las bases
  * se agrupan por porcentaje de IVA (y de recargo) y la cuota de cada grupo se calcula una sola vez sobre su suma; la
  * retención, sobre la suma de todas las bases. El total ya no se redondea más.
  */
-public final class InvoiceCalculator {
+public final class DocumentCalculator {
 
-	private InvoiceCalculator() {
+	private DocumentCalculator() {
 	}
 
 	/**
-	 * @param lines líneas con los porcentajes vigentes en la fecha de la factura
+	 * @param lines líneas con los porcentajes vigentes en la fecha del documento
 	 * @param equivalenceSurcharge si el cliente está en el recargo de equivalencia
-	 * @param withholding porcentaje de retención de IRPF, si la factura la lleva
+	 * @param withholding porcentaje de retención de IRPF, si el documento la lleva
 	 */
 	public static Totals calculate(List<Line> lines, boolean equivalenceSurcharge, Optional<Percentage> withholding) {
 		Objects.requireNonNull(lines, "lines");

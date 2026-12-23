@@ -110,11 +110,13 @@ public abstract class IntegrationTest {
 
 		private static final String OWNER = "norte_owner";
 
+		/** Todas las tablas de los esquemas de los módulos, para no tener que apuntar aquí cada tabla nueva. */
 		public void truncateBusinessTables() {
-			owner.execute("TRUNCATE crm.activity, crm.opportunity_aud, crm.opportunity, crm.opportunity_stage, shared.tenant_user, invoicing.invoice_event, invoicing.invoice_payment, invoicing.invoice_due, invoicing.invoice_tax, invoicing.invoice_line, invoicing.invoice, invoicing.invoice_counter, invoicing.invoice_chain, invoicing.invoice_series, "
-					+ "catalog.product_aud, catalog.product, shared.tax_rate_aud, shared.tax_type_aud, shared.payment_installment_aud, shared.payment_method_aud, shared.tax_rate, shared.tax_type, shared.payment_installment, shared.payment_method, "
-					+ "parties.contact_aud, parties.contact, parties.company_aud, shared.company_settings_aud, shared.revision, shared.company_settings, parties.company, shared.idempotency_key, shared.role_permission, shared.tenant_module, "
-					+ "shared.tenant");
+			List<String> tables = owner.queryForList("""
+					select format('%I.%I', schemaname, tablename) from pg_tables
+					where schemaname in ('shared', 'parties', 'catalog', 'crm', 'sales', 'invoicing', 'inventory',
+					                     'purchasing', 'treasury', 'accounting', 'hr')""", String.class);
+			owner.execute("TRUNCATE " + String.join(", ", tables));
 		}
 
 		/**

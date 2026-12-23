@@ -3121,7 +3121,7 @@ components:
       pattern: '^-?\d{1,15}(\.\d{1,4})?$'
       examples: ['1', '2.5']
 
-    InvoiceLineInput:
+    DocumentLineInput:
       type: object
       additionalProperties: false
       required: [description, quantity, unit, unitPrice, taxTypeId]
@@ -3151,9 +3151,9 @@ components:
           format: uuid
           description: Tipo de IVA (clase `vat`).
 
-    InvoiceLine:
+    DocumentLine:
       allOf:
-        - $ref: '#/components/schemas/InvoiceLineInput'
+        - $ref: '#/components/schemas/DocumentLineInput'
         - type: object
           required: [vatRate, surchargeRate, base]
           properties:
@@ -3202,7 +3202,7 @@ components:
           maxItems: 200
           description: Puede ir vacía mientras es borrador; para emitir hace falta al menos una.
           items:
-            $ref: '#/components/schemas/InvoiceLineInput'
+            $ref: '#/components/schemas/DocumentLineInput'
 
     InvoiceStatus:
       type: string
@@ -3213,22 +3213,39 @@ components:
       type: string
       enum: [unpaid, partial, paid]
 
-    InvoiceTaxKind:
+    DocumentTaxKind:
       type: string
       enum: [vat, surcharge, withholding]
 
-    InvoiceTaxLine:
+    DocumentTaxLine:
       type: object
       description: Fila del desglose. La retención resta del total.
       required: [kind, rate, base, amount]
       properties:
         kind:
-          $ref: '#/components/schemas/InvoiceTaxKind'
+          $ref: '#/components/schemas/DocumentTaxKind'
         rate:
           $ref: '#/components/schemas/Rate'
         base:
           $ref: '#/components/schemas/Money'
         amount:
+          $ref: '#/components/schemas/Money'
+
+    DocumentTotals:
+      type: object
+      description: Totales de un presupuesto, un pedido o una factura de proveedor.
+      required: [base, vat, surcharge, withholding, total]
+      properties:
+        base:
+          $ref: '#/components/schemas/Money'
+        vat:
+          $ref: '#/components/schemas/Money'
+        surcharge:
+          $ref: '#/components/schemas/Money'
+        withholding:
+          $ref: '#/components/schemas/Money'
+        total:
+          description: '`base + vat + surcharge − withholding`.'
           $ref: '#/components/schemas/Money'
 
     InvoiceTotals:
@@ -3268,7 +3285,7 @@ components:
         address:
           $ref: '#/components/schemas/PostalAddress'
 
-    InvoiceDue:
+    DocumentDue:
       type: object
       required: [date, amount]
       properties:
@@ -3368,12 +3385,12 @@ components:
         lines:
           type: array
           items:
-            $ref: '#/components/schemas/InvoiceLine'
+            $ref: '#/components/schemas/DocumentLine'
         taxes:
           type: array
           description: Desglose guardado al emitir; en un borrador, calculado al vuelo.
           items:
-            $ref: '#/components/schemas/InvoiceTaxLine'
+            $ref: '#/components/schemas/DocumentTaxLine'
         totals:
           $ref: '#/components/schemas/InvoiceTotals'
         paymentStatus:
@@ -3384,7 +3401,7 @@ components:
         dueDates:
           type: array
           items:
-            $ref: '#/components/schemas/InvoiceDue'
+            $ref: '#/components/schemas/DocumentDue'
         payments:
           type: array
           items:

@@ -1,0 +1,16 @@
+[(#{mail.document.greeting(${partyName})})]
+
+[(#{mail.document.__${kind}__.intro(${number}, ${date})})]
+
+[(#{mail.document.total})]: [(${total})]
+[# th:if="${until}"][(#{mail.document.__${kind}__.until})]: [(${until})]
+[/][# th:if="${message}"]
+[(${message})]
+[/]
+[(#{mail.document.questions})]
+
+[(#{mail.signature})]
+[(${senderName})]
+
+--
+[(#{mail.footer(${senderName})})]

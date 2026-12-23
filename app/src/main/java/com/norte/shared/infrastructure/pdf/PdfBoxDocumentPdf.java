@@ -1,4 +1,4 @@
-package com.norte.invoicing.infrastructure;
+package com.norte.shared.infrastructure.pdf;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -10,12 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.norte.invoicing.application.InvoicePdf;
-import com.norte.invoicing.domain.InvoiceCalculator.TaxLine;
-import com.norte.invoicing.domain.InvoiceLine.LineData;
+import com.norte.shared.application.documents.DocumentPdf;
 import com.norte.shared.domain.Money;
 import com.norte.shared.domain.Percentage;
 import com.norte.shared.domain.payment.PaymentTerms.Due;
+import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
+import com.norte.shared.domain.pricing.LineData;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -27,11 +27,11 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.springframework.stereotype.Component;
 
 /**
- * PDF de la factura con Apache PDFBox (paso 1.16): A4, Helvetica, en español. Lo pinta todo a partir del documento ya
+ * PDF de los documentos con Apache PDFBox (paso 1.16): A4, Helvetica, en español. Lo pinta todo a partir del documento ya
  * decidido; las líneas largas se parten y, si no caben, la tabla sigue en otra página con su cabecera.
  */
 @Component
-class PdfBoxInvoicePdf implements InvoicePdf {
+class PdfBoxDocumentPdf implements DocumentPdf {
 
 	private static final Locale SPANISH = Locale.forLanguageTag("es-ES");
 
@@ -53,15 +53,15 @@ class PdfBoxInvoicePdf implements InvoicePdf {
 	public byte[] render(Document document) {
 		try (var pdf = new PDDocument(); var out = new ByteArrayOutputStream()) {
 			PDDocumentInformation info = pdf.getDocumentInformation();
-			info.setTitle("Factura " + document.number());
-			info.setAuthor(document.seller().name());
+			info.setTitle(sentence(document.title()) + " " + document.number());
+			info.setAuthor(document.issuer().name());
 			info.setCreator("Norte");
 			new Writer(pdf, document).write();
 			pdf.save(out);
 			return out.toByteArray();
 		}
 		catch (IOException ex) {
-			throw new UncheckedIOException("Could not render the PDF of invoice " + document.number(), ex);
+			throw new UncheckedIOException("Could not render the PDF of " + document.number(), ex);
 		}
 	}
 
@@ -86,42 +86,46 @@ class PdfBoxInvoicePdf implements InvoicePdf {
 			header();
 			parties();
 			linesTable();
-			taxes();
+			if (document.priced()) {
+				taxes();
+			}
 			payment();
 			notes();
 			content.close();
 		}
 
 		private void header() throws IOException {
-			text(bold, 14, MARGIN, y, document.seller().name());
-			text(bold, 18, right("FACTURA", bold, 18, MARGIN + WIDTH), y, "FACTURA");
+			text(bold, 14, MARGIN, y, document.issuer().name());
+			text(bold, 18, right(document.title(), bold, 18, MARGIN + WIDTH), y, document.title());
 			y -= 16;
-			text(regular, 9, MARGIN, y, "NIF " + document.seller().taxId());
+			text(regular, 9, MARGIN, y, "NIF " + document.issuer().taxId());
 			String number = "N.º " + document.number();
 			text(regular, 10, right(number, regular, 10, MARGIN + WIDTH), y, number);
+			float factsTop = y - 14;
+			for (int i = 0; i < document.facts().size(); i++) {
+				String fact = document.facts().get(i);
+				text(regular, 10, right(fact, regular, 10, MARGIN + WIDTH), factsTop - 13 * i, fact);
+			}
 			y -= 12;
-			for (String line : document.seller().addressLines()) {
+			for (String line : document.issuer().addressLines()) {
 				text(regular, 9, MARGIN, y, line);
 				y -= 11;
 			}
-			String date = "Fecha: " + DATE.format(document.issueDate());
-			text(regular, 10, right(date, regular, 10, MARGIN + WIDTH), y + 11 * document.seller().addressLines().size(),
-					date);
-			document.seller().email().ifPresent(email -> {
+			document.issuer().email().ifPresent(email -> {
 				text(regular, 9, MARGIN, y, email);
 				y -= 11;
 			});
-			y -= 14;
+			y = Math.min(y, factsTop - 13 * document.facts().size()) - 14;
 		}
 
 		private void parties() throws IOException {
-			text(bold, 9, MARGIN, y, "CLIENTE");
+			text(bold, 9, MARGIN, y, document.partyLabel());
 			y -= 13;
-			text(bold, 11, MARGIN, y, document.customer().name());
+			text(bold, 11, MARGIN, y, document.party().name());
 			y -= 13;
-			text(regular, 9, MARGIN, y, "NIF " + document.customer().taxId());
+			text(regular, 9, MARGIN, y, "NIF " + document.party().taxId());
 			y -= 11;
-			for (String line : document.customer().addressLines()) {
+			for (String line : document.party().addressLines()) {
 				text(regular, 9, MARGIN, y, line);
 				y -= 11;
 			}
@@ -143,8 +147,12 @@ class PdfBoxInvoicePdf implements InvoicePdf {
 					text(regular, 9, COLUMNS[0], y, part);
 					y -= 11;
 				}
-				String unit = document.unitLabels().getOrDefault(line.unit(), line.unit());
-				cell(number(line.quantity()) + " " + unit, 1, top);
+				String unit = UNIT_LABELS.getOrDefault(line.unit(), line.unit());
+				cell(number(line.quantity()) + " " + unit, document.priced() ? 1 : 5, top);
+				if (!document.priced()) {
+					y -= 6;
+					continue;
+				}
 				cell(money(line.unitPrice(), 4), 2, top);
 				cell(line.discount().isZero() ? "" : percent(line.discount()), 3, top);
 				cell(percent(line.vatRate()), 4, top);
@@ -157,9 +165,14 @@ class PdfBoxInvoicePdf implements InvoicePdf {
 
 		private void tableHeader() throws IOException {
 			text(bold, 8, COLUMNS[0], y, "DESCRIPCIÓN");
-			String[] titles = { "CANTIDAD", "PRECIO", "DTO.", "IVA", "IMPORTE" };
-			for (int i = 0; i < titles.length; i++) {
-				text(bold, 8, right(titles[i], bold, 8, COLUMNS[i + 1]), y, titles[i]);
+			if (document.priced()) {
+				String[] titles = { "CANTIDAD", "PRECIO", "DTO.", "IVA", "IMPORTE" };
+				for (int i = 0; i < titles.length; i++) {
+					text(bold, 8, right(titles[i], bold, 8, COLUMNS[i + 1]), y, titles[i]);
+				}
+			}
+			else {
+				text(bold, 8, right("CANTIDAD", bold, 8, COLUMNS[5]), y, "CANTIDAD");
 			}
 			y -= 6;
 			rule();
@@ -220,7 +233,7 @@ class PdfBoxInvoicePdf implements InvoicePdf {
 			pdf.addPage(page);
 			content = new PDPageContentStream(pdf, page);
 			y = PDRectangle.A4.getHeight() - MARGIN;
-			text(regular, 7, MARGIN, MARGIN - 20, "Huella: " + document.hash());
+			document.footnote().ifPresent(footnote -> text(regular, 7, MARGIN, MARGIN - 20, footnote));
 			String pageLabel = document.number() + " · página " + pdf.getNumberOfPages();
 			text(regular, 7, right(pageLabel, regular, 7, MARGIN + WIDTH), MARGIN - 20, pageLabel);
 		}
@@ -314,6 +327,11 @@ class PdfBoxInvoicePdf implements InvoicePdf {
 			}
 		});
 		return out.toString();
+	}
+
+	/** «FACTURA» → «Factura». */
+	private static String sentence(String title) {
+		return title.substring(0, 1) + title.substring(1).toLowerCase(SPANISH);
 	}
 
 	private static String money(Money money, int maxDecimals) {

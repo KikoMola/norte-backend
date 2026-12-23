@@ -96,12 +96,12 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | `invoice.series.invalid` | La serie no existe o es de rectificativas. |
 | `invoice.customer.invalid` | El cliente no existe o no está marcado como cliente. |
 | `invoice.withholding.invalid` | `withholdingTaxTypeId` no es un tipo de retención del tenant. |
-| `invoice.tax_rate.missing` | Un tipo de IVA o de retención no tiene tramo vigente en la fecha de la factura. |
+| `invoice.tax_rate.missing` | Un tipo de IVA o de retención no tiene tramo vigente en la fecha del documento. |
 | `invoice.lines.size` | Más de 200 líneas. |
-| `invoice.lines.empty` | Al emitir: la factura no tiene líneas. |
+| `invoice.lines.empty` | El documento no tiene líneas (una factura puede no tenerlas hasta que se emite). |
 | `invoice.line.quantity.invalid` | La cantidad es cero o tiene más de 4 decimales. |
 | `invoice.payment_method.missing` | Al emitir: ni la factura ni la empresa tienen forma de pago y no hay una por defecto. |
-| `invoice.email.missing` | Al enviar: el cliente no tiene correo y no se indica `to`. |
+| `invoice.email.missing` | Al enviar: el cliente o el proveedor no tiene correo y no se indica `to`. |
 | `payment.before_issue` | El cobro es anterior a la fecha de la factura. |
 | `payment.amount.invalid` | El cobro no es un importe mayor que cero en céntimos. |
 | `payment.amount.exceeds` | El cobro pasa de lo que queda por cobrar. |

@@ -1,4 +1,4 @@
-package com.norte.invoicing.infrastructure;
+package com.norte.shared.infrastructure.pdf;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,14 +6,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.norte.invoicing.application.InvoicePdf.Document;
-import com.norte.invoicing.application.InvoicePdf.Party;
-import com.norte.invoicing.domain.InvoiceCalculator.TaxLine;
-import com.norte.invoicing.domain.InvoiceLine.LineData;
+import com.norte.shared.application.documents.DocumentPdf.Document;
+import com.norte.shared.application.documents.DocumentPdf.Party;
+import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
+import com.norte.shared.domain.pricing.LineData;
 import com.norte.shared.domain.Money;
 import com.norte.shared.domain.Percentage;
 import com.norte.shared.domain.payment.PaymentTerms.Due;
@@ -21,10 +20,10 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
-/** PDF de la factura (paso 1.16). */
-class PdfBoxInvoicePdfTests {
+/** PDF de los documentos (pasos 1.16 y 3.1). */
+class PdfBoxDocumentPdfTests {
 
-	private final PdfBoxInvoicePdf pdf = new PdfBoxInvoicePdf();
+	private final PdfBoxDocumentPdf pdf = new PdfBoxDocumentPdf();
 
 	@Test
 	void rendersAReadablePdfInSpanishWithTheTotals() throws Exception {
@@ -49,17 +48,30 @@ class PdfBoxInvoicePdfTests {
 		}
 	}
 
+	@Test
+	void withoutPricesItShowsQuantitiesAndNoAmounts() throws Exception {
+		try (var document = Loader.loadPDF(pdf.render(document(List.of(line("Azulejo")), false)))) {
+			assertThat(new PDFTextStripper().getText(document)).contains("CANTIDAD", "1 ud.")
+				.doesNotContain("PRECIO", "TOTAL");
+		}
+	}
+
 	private static Document document(List<LineData> lines) {
-		return new Document("F2026-00001", LocalDate.of(2026, 11, 30),
+		return document(lines, true);
+	}
+
+	private static Document document(List<LineData> lines, boolean priced) {
+		return new Document("FACTURA", "F2026-00001", List.of("Fecha: 30/11/2026"),
 				new Party("Cerámicas del Turia S.L.", "B46218734", List.of("Calle Mayor 1", "46001 Valencia"),
 						Optional.of("facturas@turia.test")),
+				"CLIENTE",
 				new Party("Distribuciones Ebro S.A.", "A50000003", List.of("Paseo Echegaray 3", "50001 Zaragoza"),
 						Optional.empty()),
-				lines, Map.of("unit", "ud."),
+				lines, priced,
 				List.of(new TaxLine(TaxLine.Kind.VAT, Percentage.of(21), Money.euros("100"), Money.euros("21"))),
 				Money.euros("100"), Money.euros("121"), Optional.of("Transferencia a 30 días"),
 				List.of(new Due(LocalDate.of(2026, 12, 30), Money.euros("121"))), Optional.of("Gracias."),
-				"a".repeat(64));
+				Optional.of("Huella: " + "a".repeat(64)));
 	}
 
 	private static LineData line(String description) {
