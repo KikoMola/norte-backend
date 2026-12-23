@@ -58,6 +58,12 @@ tags:
     description: Cuentas bancarias, extractos y conciliación (módulo contratable `treasury`)
   - name: direct-debits
     description: Mandatos y remesas de recibos SEPA (módulo contratable `treasury`)
+  - name: accounts
+    description: Plan contable y libro mayor (módulo contratable `accounting`)
+  - name: journal-entries
+    description: Asientos y libro diario (módulo contratable `accounting`)
+  - name: fiscal-years
+    description: Balance, cierre de periodos y de ejercicios (módulo contratable `accounting`)
   - name: search
     description: Búsqueda global de la paleta de comandos
 
@@ -4537,6 +4543,437 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /accounts:
+    get:
+      tags: [accounts]
+      operationId: listAccounts
+      summary: Plan contable
+      description: Todas las cuentas, por código. Exige `accounting:read` y el módulo `accounting`.
+      responses:
+        '200':
+          description: Cuentas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [accounts]
+      operationId: createAccount
+      summary: Crea una cuenta
+      description: El código no se puede cambiar después. Exige `accounting:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '201':
+          description: Cuenta creada
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /accounts/{accountId}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [accounts]
+      operationId: getAccount
+      summary: Una cuenta
+      description: Exige `accounting:read`.
+      responses:
+        '200':
+          description: Cuenta
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [accounts]
+      operationId: updateAccount
+      summary: Cambia el nombre de una cuenta o la archiva
+      description: Las que usan los asientos automáticos no se pueden archivar. Exige `accounting:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountUpdateInput'
+      responses:
+        '200':
+          description: Cuenta
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /accounts/{accountId}/ledger:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [accounts]
+      operationId: getAccountLedger
+      summary: Libro mayor de una cuenta
+      description: |
+        Sus movimientos entre dos fechas, como mucho un año, con el saldo que va quedando. Los asientos de
+        regularización, cierre y apertura no salen. Exige `accounting:read`.
+      parameters:
+        - name: from
+          in: query
+          description: Primer día. Por defecto, el del ejercicio en curso.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Último día. Por defecto, el del ejercicio en el que está `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Mayor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountLedger'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /journal-entries:
+    get:
+      tags: [journal-entries]
+      operationId: listJournalEntries
+      summary: Libro diario
+      description: Del más reciente al más antiguo. Exige `accounting:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el concepto.
+          schema:
+            type: string
+            maxLength: 100
+        - name: from
+          in: query
+          description: Desde esta fecha.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Hasta esta fecha.
+          schema:
+            type: string
+            format: date
+        - name: kind
+          in: query
+          description: |
+            `all` (por defecto), `manual` o `automatic`.
+          schema:
+            type: string
+            enum: [all, manual, automatic]
+            default: all
+      responses:
+        '200':
+          description: Página de asientos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntryPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [journal-entries]
+      operationId: createJournalEntry
+      summary: Crea un asiento manual
+      description: |
+        Tiene que cuadrar y ser de un periodo abierto. No se puede cambiar después; se corrige con otro que lo anula.
+        Exige `accounting:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalEntryInput'
+      responses:
+        '201':
+          description: Asiento creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /journal-entries/{journalEntryId}:
+    parameters:
+      - $ref: '#/components/parameters/JournalEntryId'
+    get:
+      tags: [journal-entries]
+      operationId: getJournalEntry
+      summary: Un asiento
+      description: Exige `accounting:read`.
+      responses:
+        '200':
+          description: Asiento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /journal-entries/{journalEntryId}/reverse:
+    parameters:
+      - $ref: '#/components/parameters/JournalEntryId'
+    post:
+      tags: [journal-entries]
+      operationId: reverseJournalEntry
+      summary: Anula un asiento manual
+      description: |
+        Crea otro con el debe y el haber al revés, en la misma fecha o, si su periodo está cerrado, el primer día
+        abierto. Exige `accounting:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Asiento que lo anula
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /trial-balance:
+    get:
+      tags: [fiscal-years]
+      operationId: getTrialBalance
+      summary: Balance de sumas y saldos
+      description: |
+        Entre dos fechas, como mucho un año; solo las cuentas con saldo o movimientos. El resultado de ejercicios
+        anteriores sale en la 129. Exige `accounting:read`.
+      parameters:
+        - name: from
+          in: query
+          description: Primer día. Por defecto, el del ejercicio en curso.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Último día. Por defecto, el del ejercicio en el que está `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrialBalance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /fiscal-years:
+    get:
+      tags: [fiscal-years]
+      operationId: listFiscalYears
+      summary: Ejercicios
+      description: Del más reciente al más antiguo, desde el primero con asientos. Exige `accounting:read`.
+      responses:
+        '200':
+          description: Ejercicios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalYearList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /fiscal-years/{fiscalYear}/close:
+    parameters:
+      - $ref: '#/components/parameters/FiscalYear'
+    post:
+      tags: [fiscal-years]
+      operationId: closeFiscalYear
+      summary: Cierra un ejercicio
+      description: |
+        Crea los asientos de regularización y cierre, y el de apertura del siguiente. No se puede deshacer. Exige
+        `accounting:close`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Ejercicios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalYearList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /accounting-lock:
+    put:
+      tags: [fiscal-years]
+      operationId: setAccountingLock
+      summary: Cierra o reabre periodos
+      description: |
+        Hasta esa fecha, fin de un mes, no se admiten asientos; lo automático que llegue tarde va al primer día
+        abierto. Exige `accounting:close`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingLockInput'
+      responses:
+        '200':
+          description: Ejercicios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalYearList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /search:
     get:
       tags: [search]
@@ -4596,6 +5033,35 @@ components:
         example: '"3"'
 
   parameters:
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      description: Identificador de la cuenta contable.
+      schema:
+        type: string
+        format: uuid
+
+    JournalEntryId:
+      name: journalEntryId
+      in: path
+      required: true
+      description: Identificador del asiento.
+      schema:
+        type: string
+        format: uuid
+
+    FiscalYear:
+      name: fiscalYear
+      in: path
+      required: true
+      description: Año en que empieza el ejercicio.
+      schema:
+        type: integer
+        format: int32
+        minimum: 2000
+        maximum: 2100
+
     BankAccountId:
       name: bankAccountId
       in: path
@@ -7958,6 +8424,333 @@ components:
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
 
+    AccountNature:
+      type: string
+      description: De balance (grupos 1 a 5), gasto (6) o ingreso (7).
+      enum: [balance, expense, income]
+
+    Account:
+      type: object
+      required: [id, code, name, nature, automatic, archived]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        nature:
+          $ref: '#/components/schemas/AccountNature'
+        automatic:
+          description: La usan los asientos automáticos.
+          type: boolean
+        archived:
+          type: boolean
+
+    AccountList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+
+    AccountInput:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code:
+          description: De tres a diez cifras. La primera es su grupo.
+          type: string
+          pattern: '^[1-7][0-9]{2,9}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+
+    AccountUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        archived:
+          type: boolean
+          default: false
+
+    AccountRef:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+
+    JournalEntryKind:
+      type: string
+      description: |
+        `automatic`, creado a partir de una factura, un cobro o un pago; `reversal`, anula otro.
+      enum: [manual, automatic, reversal, regularization, closing, opening]
+
+    JournalSourceKind:
+      type: string
+      description: Factura emitida o de proveedor.
+      enum: [invoice, supplier_invoice]
+
+    JournalSource:
+      type: object
+      required: [kind, id]
+      properties:
+        kind:
+          $ref: '#/components/schemas/JournalSourceKind'
+        id:
+          type: string
+          format: uuid
+
+    JournalEntryLine:
+      type: object
+      required: [account, debit, credit]
+      properties:
+        account:
+          $ref: '#/components/schemas/AccountRef'
+        debit:
+          $ref: '#/components/schemas/Money'
+        credit:
+          $ref: '#/components/schemas/Money'
+
+    JournalEntry:
+      type: object
+      required: [id, number, date, kind, description, total, lines, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `AS2026-00001`.
+          type: string
+        date:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/JournalEntryKind'
+        description:
+          type: string
+        total:
+          description: Suma del debe, igual a la del haber.
+          $ref: '#/components/schemas/Money'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalEntryLine'
+        source:
+          description: La factura de la que sale.
+          oneOf:
+            - $ref: '#/components/schemas/JournalSource'
+            - type: 'null'
+        reverses:
+          description: El asiento al que anula.
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        reversedBy:
+          description: El asiento que lo anula.
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+
+    JournalEntryPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalEntry'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    JournalEntryLineInput:
+      type: object
+      additionalProperties: false
+      required: [accountId]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        debit:
+          description: Uno de los dos.
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        credit:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+
+    JournalEntryInput:
+      type: object
+      additionalProperties: false
+      required: [date, description, lines]
+      properties:
+        date:
+          type: string
+          format: date
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        lines:
+          type: array
+          minItems: 2
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/JournalEntryLineInput'
+
+    AccountLedgerRow:
+      type: object
+      required: [entry, date, description, debit, credit, balance]
+      properties:
+        entry:
+          $ref: '#/components/schemas/DocumentRef'
+        date:
+          type: string
+          format: date
+        description:
+          type: string
+        debit:
+          $ref: '#/components/schemas/Money'
+        credit:
+          $ref: '#/components/schemas/Money'
+        balance:
+          $ref: '#/components/schemas/Money'
+
+    AccountLedger:
+      type: object
+      required: [account, from, to, opening, debit, credit, balance, rows]
+      properties:
+        account:
+          $ref: '#/components/schemas/AccountRef'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        opening:
+          description: Saldo antes de `from`. Positivo, deudor; negativo, acreedor.
+          $ref: '#/components/schemas/Money'
+        debit:
+          $ref: '#/components/schemas/Money'
+        credit:
+          $ref: '#/components/schemas/Money'
+        balance:
+          $ref: '#/components/schemas/Money'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountLedgerRow'
+
+    TrialBalanceRow:
+      type: object
+      required: [account, opening, debit, credit, balance]
+      properties:
+        account:
+          $ref: '#/components/schemas/AccountRef'
+        opening:
+          $ref: '#/components/schemas/Money'
+        debit:
+          $ref: '#/components/schemas/Money'
+        credit:
+          $ref: '#/components/schemas/Money'
+        balance:
+          description: Positivo, deudor; negativo, acreedor.
+          $ref: '#/components/schemas/Money'
+
+    TrialBalance:
+      type: object
+      required: [from, to, rows, debit, credit, income, expenses, result]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrialBalanceRow'
+        debit:
+          $ref: '#/components/schemas/Money'
+        credit:
+          $ref: '#/components/schemas/Money'
+        income:
+          description: Ingresos del periodo.
+          $ref: '#/components/schemas/Money'
+        expenses:
+          description: Gastos del periodo.
+          $ref: '#/components/schemas/Money'
+        result:
+          description: Ingresos menos gastos.
+          $ref: '#/components/schemas/Money'
+
+    FiscalYear:
+      type: object
+      required: [year, from, to, closed, result, entryCount]
+      properties:
+        year:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        closed:
+          type: boolean
+        result:
+          $ref: '#/components/schemas/Money'
+        entryCount:
+          type: integer
+          format: int32
+
+    FiscalYearList:
+      type: object
+      required: [items]
+      properties:
+        lockedUntil:
+          description: Hasta esta fecha no se admiten asientos.
+          type: [string, 'null']
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FiscalYear'
+
+    AccountingLockInput:
+      type: object
+      additionalProperties: false
+      properties:
+        lockedUntil:
+          description: Fin de un mes ya pasado; `null` lo abre todo.
+          type: [string, 'null']
+          format: date
+
     SearchKind:
       type: string
       enum: [company, contact, opportunity, quote, sales_order, invoice, purchase_order, supplier_invoice]
@@ -8005,8 +8798,9 @@ components:
           quote:read, quote:edit, sales-order:read, sales-order:edit,
           purchase-order:read, purchase-order:edit, supplier-invoice:read, supplier-invoice:edit, supplier-invoice:pay,
           treasury:read, treasury:edit,
+          accounting:read, accounting:edit, accounting:close,
           opportunity:read, opportunity:edit, activity:read, activity:edit]
-        modules: [crm, sales, invoicing, purchasing, treasury]
+        modules: [crm, sales, invoicing, purchasing, treasury, accounting]
     CompanyAcme:
       value:
         id: 0b6f1c3e-9a43-4d0e-8f1e-7f6a2b1c9d10
