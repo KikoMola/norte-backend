@@ -212,6 +212,24 @@ Validación (422, en `errors[]`): `bank_account.iban.duplicate`, `iban.invalid`,
 está en otra remesa), `batch.item.no_mandate`, `reconciliation.target`, `reconciliation.item.invalid` y
 `reconciliation.amount.mismatch`.
 
+### accounting
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `account.not_found` | 404 | La cuenta contable no existe o es de otro tenant. |
+| `journal_entry.not_found` | 404 | El asiento no existe o es de otro tenant. |
+| `journal_entry.not_manual` | 409 | Se intenta anular un asiento que no es manual: los automáticos se corrigen en su factura. |
+| `journal_entry.reversed` | 409 | El asiento ya está anulado. |
+| `fiscal_year.not_found` | 404 | No hay asientos en ese ejercicio. |
+| `fiscal_year.closed` | 409 | El ejercicio ya está cerrado. |
+| `fiscal_year.not_finished` | 409 | Se intenta cerrar un ejercicio que no ha terminado. |
+| `fiscal_year.previous_open` | 409 | Antes hay que cerrar el ejercicio anterior. |
+
+Validación (422, en `errors[]`): `account.code.invalid`, `account.code.duplicate`, `account.automatic` (no se puede
+archivar), `journal_entry.lines.count`, `journal_entry.account.invalid`, `journal_entry.amount.invalid`,
+`journal_entry.unbalanced`, `journal_entry.date.locked`, `period.invalid`, `accounting_lock.invalid` y
+`accounting_lock.year_closed`.
+
 ### crm
 
 | Código | Estado | Cuándo |

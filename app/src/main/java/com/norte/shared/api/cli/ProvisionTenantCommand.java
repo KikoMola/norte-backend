@@ -34,7 +34,7 @@ class ProvisionTenantCommand implements ApplicationRunner, ExitCodeGenerator {
 
 	static final Set<BusinessModule> DEFAULT_MODULES = EnumSet.of(BusinessModule.CRM,
 			BusinessModule.SALES, BusinessModule.INVOICING, BusinessModule.PURCHASING,
-			BusinessModule.TREASURY);
+			BusinessModule.TREASURY, BusinessModule.ACCOUNTING);
 
 	private final TenantProvisioning provisioning;
 

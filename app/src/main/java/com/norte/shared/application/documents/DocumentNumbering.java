@@ -26,7 +26,9 @@ public interface DocumentNumbering {
 		/** Factura de proveedor, con nuestro número de registro. */
 		FP,
 		/** Remesa de recibos. */
-		RM
+		RM,
+		/** Asiento contable. */
+		AS
 
 	}
 

@@ -56,6 +56,13 @@ public enum Permission {
 	/** Cobrar y pagar vencimientos, remesar, importar extractos y conciliar. */
 	TREASURY_EDIT("treasury:edit", BusinessModule.TREASURY),
 
+	/** Plan contable, asientos y libros. */
+	ACCOUNTING_READ("accounting:read", BusinessModule.ACCOUNTING),
+	/** Cuentas y asientos manuales. */
+	ACCOUNTING_EDIT("accounting:edit", BusinessModule.ACCOUNTING),
+	/** Cerrar y reabrir periodos, y cerrar ejercicios. */
+	ACCOUNTING_CLOSE("accounting:close", BusinessModule.ACCOUNTING),
+
 	OPPORTUNITY_READ("opportunity:read", BusinessModule.CRM),
 	/** Crear, editar, mover por el embudo, ganar, perder y reabrir. */
 	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM),

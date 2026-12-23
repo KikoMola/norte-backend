@@ -112,6 +112,11 @@ public class CompanySettings {
 		return date.getMonthValue() >= fiscalYearStartMonth ? date.getYear() : date.getYear() - 1;
 	}
 
+	/** Primer día de ese ejercicio. */
+	public LocalDate fiscalYearStart(int year) {
+		return LocalDate.of(year, fiscalYearStartMonth, 1);
+	}
+
 	public void removeLogo(Instant now) {
 		this.logoPath = null;
 		this.logoContentType = null;
