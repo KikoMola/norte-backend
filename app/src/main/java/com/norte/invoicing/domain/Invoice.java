@@ -11,12 +11,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.norte.shared.domain.Money;
+import com.norte.shared.domain.error.ConflictException;
+import com.norte.shared.domain.payment.DueSchedule;
+import com.norte.shared.domain.payment.PaymentTerms.Due;
 import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
 import com.norte.shared.domain.pricing.DocumentCalculator.Totals;
 import com.norte.shared.domain.pricing.LineData;
-import com.norte.shared.domain.Money;
-import com.norte.shared.domain.error.ConflictException;
-import com.norte.shared.domain.payment.PaymentTerms.Due;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -416,14 +417,7 @@ public class Invoice {
 		if (status() != Status.ISSUED || paymentStatus() == PaymentStatus.PAID) {
 			return Optional.empty();
 		}
-		BigDecimal covered = BigDecimal.ZERO;
-		for (Due due : dues()) {
-			covered = covered.add(due.amount().amount());
-			if (covered.compareTo(paidTotal) > 0) {
-				return Optional.of(due);
-			}
-		}
-		return Optional.empty();
+		return new DueSchedule(dues(), paid()).next();
 	}
 
 	/** Emitida, con algo pendiente y un vencimiento sin cubrir anterior a {@code today}. */

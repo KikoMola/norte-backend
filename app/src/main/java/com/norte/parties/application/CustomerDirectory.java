@@ -29,7 +29,7 @@ class CustomerDirectory implements Customers {
 	private static Customer toCustomer(Company company) {
 		Company.Profile profile = company.profile();
 		Company.Address address = profile.address();
-		return new Customer(company.id(), company.name(), company.taxId().value(), profile.customer(), address.line1(),
+		return new Customer(company.id(), company.name(), company.taxId().value(), profile.customer(), profile.supplier(), address.line1(),
 				address.line2(), address.postalCode(), address.city(), address.province(), address.country(),
 				profile.email(), company.paymentMethodId());
 	}

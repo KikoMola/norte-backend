@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import com.norte.invoicing.InvoiceDraftDeleted;
 import com.norte.invoicing.InvoiceIssued;
+import com.norte.invoicing.InvoicePaymentsChanged;
 import com.norte.invoicing.domain.Invoice;
 import com.norte.invoicing.domain.Invoice.Customer;
 import com.norte.invoicing.domain.Invoice.Draft;
@@ -50,7 +51,6 @@ import com.norte.shared.domain.Money;
 import com.norte.shared.domain.error.ConflictException;
 import com.norte.shared.domain.error.NotFoundException;
 import com.norte.shared.domain.error.StaleVersionException;
-import com.norte.shared.domain.error.ValidationException;
 import com.norte.shared.domain.payment.PaymentTerms.Due;
 import com.norte.shared.domain.pricing.DocumentCalculator;
 import com.norte.shared.domain.pricing.LineData;
@@ -281,38 +281,26 @@ public class InvoiceService {
 
 	@Transactional
 	public InvoiceView collect(UUID id, PaymentInput input) {
+		addPayment(id, input);
+		return get(id);
+	}
+
+	InvoicePayment addPayment(UUID id, PaymentInput input) {
 		Invoice invoice = find(id);
 		requireIssued(invoice);
 		var check = new Violations();
-		if (input.paidOn() == null) {
-			check.add("paidOn", "required", "Este campo es obligatorio.");
-		}
-		else if (input.paidOn().isBefore(invoice.issueDate())) {
-			check.add("paidOn", "payment.before_issue", "No puede ser anterior a la fecha de la factura.");
-		}
-		Money amount = null;
-		if (input.amount() == null || input.amount().signum() <= 0 || input.amount().stripTrailingZeros().scale() > 2) {
-			check.add("amount", "payment.amount.invalid", "Tiene que ser un importe mayor que cero, en céntimos.");
-		}
-		else {
-			amount = Money.of(input.amount(), Money.EUR);
-			if (amount.isGreaterThan(invoice.outstanding())) {
-				check.add("amount", "payment.amount.exceeds", "No puede pasar de lo que queda por cobrar.");
-			}
-		}
-		if (input.paymentMethodId() != null && !paymentMethods.exists(input.paymentMethodId())) {
-			check.add("paymentMethodId", "payment_method.not_found", "No existe esa forma de pago.");
-		}
-		String note = check.optional("note", input.note(), 200);
+		var valid = paymentMethods.validateSettlement(check, input.paidOn(), invoice.issueDate(), input.amount(),
+				invoice.outstanding(), input.paymentMethodId(), input.note());
 		check.throwIfAny();
 
 		Instant now = clock.instant();
-		invoice.collect(amount, now);
+		invoice.collect(valid.amount(), now);
 		invoice = invoices.saveAndFlush(invoice);
-		payments.saveAndFlush(new InvoicePayment(invoice.tenantId(), invoice.id(), input.paidOn(), amount,
-				input.paymentMethodId(), note, now));
-		record(invoice, InvoiceEvent.Kind.PAYMENT, now, amount.toPlainString());
-		return view(invoice);
+		InvoicePayment payment = payments.saveAndFlush(new InvoicePayment(invoice.tenantId(), invoice.id(),
+				input.paidOn(), valid.amount(), input.paymentMethodId(), valid.note(), now));
+		record(invoice, InvoiceEvent.Kind.PAYMENT, now, valid.amount().toPlainString());
+		publisher.publishEvent(new InvoicePaymentsChanged(invoice.tenantId(), invoice.id()));
+		return payment;
 	}
 
 	@Transactional
@@ -325,6 +313,7 @@ public class InvoiceService {
 		invoice = invoices.saveAndFlush(invoice);
 		payments.delete(payment);
 		record(invoice, InvoiceEvent.Kind.PAYMENT_REMOVED, now, payment.amount().toPlainString());
+		publisher.publishEvent(new InvoicePaymentsChanged(invoice.tenantId(), invoice.id()));
 		return view(invoice);
 	}
 
@@ -408,16 +397,7 @@ public class InvoiceService {
 
 	/** La forma de pago de la factura, si no la de la empresa, si no la por defecto del tenant. */
 	private PaymentMethodView paymentMethodFor(Invoice invoice, Customers.Customer customer) {
-		Optional<UUID> chosen = invoice.paymentMethodId().or(customer::paymentMethodId);
-		if (chosen.isPresent()) {
-			return paymentMethods.get(chosen.get());
-		}
-		return paymentMethods.list()
-			.stream()
-			.filter(view -> view.method().isDefault())
-			.findFirst()
-			.orElseThrow(() -> ValidationException.of("paymentMethodId", "invoice.payment_method.missing",
-					"No hay forma de pago: elige una o marca una por defecto en Ajustes."));
+		return paymentMethods.resolve(invoice.paymentMethodId().or(customer::paymentMethodId));
 	}
 
 	/** Huella encadenada (ADR 0010). */
