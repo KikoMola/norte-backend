@@ -9,11 +9,11 @@ de paso son los que citan los commits.
 | 0 | Cimientos: contrato, tenants con RLS, sesión con BFF, CI, sistema de diseño | Hecho |
 | 1 | Empresas, catálogo, ajustes y facturación básica | Hecho |
 | 2 | CRM: contactos, oportunidades, actividades y paleta de comandos | Hecho |
-| 3 | Ventas | En curso |
-| 4 | Compras y tesorería | Pendiente |
-| 5 | Contabilidad | Pendiente |
+| 3 | Ventas | Hecho |
+| 4 | Compras y tesorería | Hecho |
+| 5 | Contabilidad | Hecho |
 | 6 | Verifactu, factura electrónica y rectificativas | **Fuera de alcance** |
-| 7 | Inventario | Pendiente |
+| 7 | Inventario | Hecho |
 | 8 | Recursos humanos | Fuera de alcance |
 | 9 | Escalado y Kubernetes | Fuera de alcance |
 

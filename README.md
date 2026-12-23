@@ -87,7 +87,7 @@ just provision-tenant --name=Globex --admin-username=gloria --admin-email=gloria
 
 1. En Keycloak crea una **organización** con el atributo `tenant_id` y su primer usuario administrador (roles `admin`
    y `user`), con una contraseña temporal que el comando imprime y que hay que cambiar en el primer acceso.
-2. En PostgreSQL crea el tenant, activa los **módulos contratados** (`--modules`; por defecto `crm,invoicing`), da los
+2. En PostgreSQL crea el tenant, activa los **módulos contratados** (`--modules`; por defecto, todos los que están hechos), da los
    permisos por defecto a cada rol y carga los datos iniciales de cada módulo.
 
 Es **idempotente**: repetirlo con los mismos datos no crea nada nuevo, solo completa lo que falte (módulos o
