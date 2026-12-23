@@ -72,6 +72,9 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Pedido de compra, recepción | Purchase order, goods receipt |
 | Factura de proveedor | Supplier invoice |
 | Registrar (una factura de proveedor) | Register |
+| Identificador de acreedor | Creditor ID |
+| Devolver un recibo | Return a direct debit |
+| Conciliar, apartar (un movimiento) | Reconcile, dismiss |
 
 ## Inventario
 
@@ -81,6 +84,8 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Reserva | Stock reservation |
 | Regularización de stock, traspaso | Stock adjustment, stock transfer |
 | En almacén, disponible | On hand, available |
+| Comprometido, por llegar | Reserved, incoming |
+| Recuento | Stock count |
 
 ## Contabilidad
 
@@ -92,6 +97,7 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Libro diario, libro mayor | Journal, general ledger |
 | Sumas y saldos | Trial balance |
 | Asiento de regularización, cierre, apertura | Regularization, closing, opening entry |
-| Contraasiento | Reversal |
+| Contraasiento, anular un asiento | Reversal, reverse |
+| Cierre de periodos (fecha hasta la que no se admiten asientos) | Accounting lock |
 | Cierre de periodo, cierre de ejercicio | Period close, year-end close |
 | Ejercicio fiscal | Fiscal year |
