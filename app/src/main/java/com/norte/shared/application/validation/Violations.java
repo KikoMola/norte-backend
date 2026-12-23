@@ -130,6 +130,11 @@ public final class Violations {
 		return value;
 	}
 
+	/** Cuántas infracciones van anotadas. */
+	public int size() {
+		return violations.size();
+	}
+
 	public boolean isEmpty() {
 		return violations.isEmpty();
 	}

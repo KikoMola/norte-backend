@@ -100,7 +100,8 @@ class ProductsController implements ProductsApi {
 	private static ProductInput toInput(ProductInputDto body) {
 		return new ProductInput(body.getKind() == null ? null : body.getKind().getValue(), body.getReference(),
 				body.getName(), body.getDescription(), body.getUnit() == null ? null : body.getUnit().getValue(),
-				euros(body.getUnitPrice()), body.getTaxTypeId(), Boolean.TRUE.equals(body.getArchived()));
+				euros(body.getUnitPrice()), body.getTaxTypeId(), body.getFamilyId(),
+				Boolean.TRUE.equals(body.getArchived()));
 	}
 
 	/** El precio va en euros; otra moneda es un 422. */
@@ -122,6 +123,7 @@ class ProductsController implements ProductsApi {
 				product.id(), product.createdAt().atOffset(ZoneOffset.UTC),
 				product.updatedAt().atOffset(ZoneOffset.UTC));
 		dto.setDescription(details.description());
+		dto.setFamilyId(details.familyId());
 		dto.setArchived(details.archived());
 		return dto;
 	}

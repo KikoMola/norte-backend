@@ -13,6 +13,7 @@ import com.norte.catalog.domain.Product;
 import com.norte.catalog.domain.Product.Details;
 import com.norte.catalog.domain.Product.Kind;
 import com.norte.catalog.domain.Product.Unit;
+import com.norte.catalog.domain.ProductFamilyRepository;
 import com.norte.catalog.domain.ProductRepository;
 import com.norte.shared.application.TenantContext;
 import com.norte.shared.application.audit.History;
@@ -45,14 +46,18 @@ public class ProductService {
 
 	private final ProductRepository products;
 
+	private final ProductFamilyRepository families;
+
 	private final TaxTypeService taxTypes;
 
 	private final Clock clock;
 
 	private final History history;
 
-	ProductService(ProductRepository products, TaxTypeService taxTypes, Clock clock, History history) {
+	ProductService(ProductRepository products, ProductFamilyRepository families, TaxTypeService taxTypes, Clock clock,
+			History history) {
 		this.products = products;
+		this.families = families;
 		this.taxTypes = taxTypes;
 		this.clock = clock;
 		this.history = history;
@@ -141,9 +146,12 @@ public class ProductService {
 		else if (!taxTypes.exists(input.taxTypeId(), TaxType.Kind.VAT)) {
 			check.add("taxTypeId", "product.tax_type.invalid", "Tiene que ser un tipo de IVA de este tenant.");
 		}
+		if (input.familyId() != null && !families.existsById(input.familyId())) {
+			check.add("familyId", "product_family.unknown", "La familia no existe.");
+		}
 		check.throwIfAny();
 		return new Details(kind.orElseThrow(), reference.toUpperCase(Locale.ROOT), name, description, unit.orElseThrow(),
-				price, input.taxTypeId(), input.archived());
+				price, input.taxTypeId(), input.familyId(), input.archived());
 	}
 
 	private Product saveFlushing(Product product) {
@@ -208,7 +216,7 @@ public class ProductService {
 	 * @param unitPrice en euros, sin impuestos
 	 */
 	public record ProductInput(String kind, String reference, String name, String description, String unit,
-			BigDecimal unitPrice, UUID taxTypeId, boolean archived) {
+			BigDecimal unitPrice, UUID taxTypeId, UUID familyId, boolean archived) {
 	}
 
 }
