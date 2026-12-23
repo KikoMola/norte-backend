@@ -63,6 +63,11 @@ public enum Permission {
 	/** Cerrar y reabrir periodos, y cerrar ejercicios. */
 	ACCOUNTING_CLOSE("accounting:close", BusinessModule.ACCOUNTING),
 
+	/** Existencias, almacenes y movimientos. */
+	INVENTORY_READ("inventory:read", BusinessModule.INVENTORY),
+	/** Almacenes, recuentos y traspasos. */
+	INVENTORY_EDIT("inventory:edit", BusinessModule.INVENTORY),
+
 	OPPORTUNITY_READ("opportunity:read", BusinessModule.CRM),
 	/** Crear, editar, mover por el embudo, ganar, perder y reabrir. */
 	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM),

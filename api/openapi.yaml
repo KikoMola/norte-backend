@@ -64,6 +64,10 @@ tags:
     description: Asientos y libro diario (módulo contratable `accounting`)
   - name: fiscal-years
     description: Balance, cierre de periodos y de ejercicios (módulo contratable `accounting`)
+  - name: warehouses
+    description: Almacenes (módulo contratable `inventory`)
+  - name: stock
+    description: Existencias, movimientos, recuentos y traspasos (módulo contratable `inventory`)
   - name: search
     description: Búsqueda global de la paleta de comandos
 
@@ -4974,6 +4978,308 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /warehouses:
+    get:
+      tags: [warehouses]
+      operationId: listWarehouses
+      summary: Almacenes
+      description: El principal primero. Exige `inventory:read` y el módulo `inventory`.
+      responses:
+        '200':
+          description: Almacenes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [warehouses]
+      operationId: createWarehouse
+      summary: Crea un almacén
+      description: Exige `inventory:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarehouseInput'
+      responses:
+        '201':
+          description: Almacén creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /warehouses/{warehouseId}:
+    parameters:
+      - $ref: '#/components/parameters/WarehouseId'
+    get:
+      tags: [warehouses]
+      operationId: getWarehouse
+      summary: Un almacén
+      description: Exige `inventory:read`.
+      responses:
+        '200':
+          description: Almacén
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [warehouses]
+      operationId: updateWarehouse
+      summary: Cambia un almacén
+      description: |
+        Las recepciones y los albaranes mueven el principal; al marcar uno, deja de serlo el anterior. Exige
+        `inventory:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarehouseInput'
+      responses:
+        '200':
+          description: Almacén
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /stock:
+    get:
+      tags: [stock]
+      operationId: listStock
+      summary: Existencias
+      description: De los productos físicos sin archivar, por nombre. Exige `inventory:read`.
+      parameters:
+        - name: q
+          in: query
+          description: Texto a buscar en el nombre o la referencia.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: |
+            `all` (por defecto) o `short`, los que no tienen bastante para lo comprometido.
+          schema:
+            type: string
+            enum: [all, short]
+            default: all
+        - name: limit
+          in: query
+          description: Cuántos como mucho.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: Existencias
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /products/{productId}/stock:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [stock]
+      operationId: getProductStock
+      summary: Existencias de un producto
+      description: Con lo que hay en cada almacén. Exige `inventory:read`.
+      responses:
+        '200':
+          description: Existencias del producto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductStock'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /stock-movements:
+    get:
+      tags: [stock]
+      operationId: listStockMovements
+      summary: Movimientos de almacén
+      description: Del más reciente al más antiguo. Exige `inventory:read`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: productId
+          in: query
+          description: Solo los de este producto.
+          schema:
+            type: string
+            format: uuid
+        - name: warehouseId
+          in: query
+          description: Solo los de este almacén.
+          schema:
+            type: string
+            format: uuid
+        - name: kind
+          in: query
+          description: Solo los de esta clase; por defecto, `all`.
+          schema:
+            type: string
+            enum: [all, receipt, delivery, adjustment, transfer]
+            default: all
+      responses:
+        '200':
+          description: Página de movimientos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovementPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /stock-adjustments:
+    post:
+      tags: [stock]
+      operationId: adjustStock
+      summary: Regulariza tras un recuento
+      description: |
+        Se dice cuánto hay de verdad y se apunta la diferencia. Lo que ya cuadra no crea movimiento. Exige
+        `inventory:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentInput'
+      responses:
+        '200':
+          description: Movimientos creados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovementList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /stock-transfers:
+    post:
+      tags: [stock]
+      operationId: transferStock
+      summary: Traspasa entre almacenes
+      description: No se puede sacar más de lo que hay. Exige `inventory:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTransferInput'
+      responses:
+        '200':
+          description: Movimientos creados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovementList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /search:
     get:
       tags: [search]
@@ -5033,6 +5339,15 @@ components:
         example: '"3"'
 
   parameters:
+    WarehouseId:
+      name: warehouseId
+      in: path
+      required: true
+      description: Identificador del almacén.
+      schema:
+        type: string
+        format: uuid
+
     AccountId:
       name: accountId
       in: path
@@ -8751,6 +9066,242 @@ components:
           type: [string, 'null']
           format: date
 
+    WarehouseInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          type: [string, 'null']
+          maxLength: 200
+        isDefault:
+          type: boolean
+          default: false
+        archived:
+          type: boolean
+          default: false
+
+    Warehouse:
+      type: object
+      required: [id, name, isDefault, archived]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: [string, 'null']
+        isDefault:
+          type: boolean
+        archived:
+          type: boolean
+
+    WarehouseList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warehouse'
+
+    WarehouseRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    StockProduct:
+      type: object
+      required: [id, reference, name, unit]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        name:
+          type: string
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+
+    StockItem:
+      type: object
+      required: [product, onHand, reserved, incoming, available]
+      properties:
+        product:
+          $ref: '#/components/schemas/StockProduct'
+        onHand:
+          description: Lo que hay entre todos los almacenes.
+          $ref: '#/components/schemas/StockQuantity'
+        reserved:
+          description: Pendiente de entregar en pedidos de venta.
+          $ref: '#/components/schemas/StockQuantity'
+        incoming:
+          description: Pendiente de recibir en pedidos de compra.
+          $ref: '#/components/schemas/StockQuantity'
+        available:
+          description: |
+            `onHand` menos `reserved`.
+          $ref: '#/components/schemas/StockQuantity'
+
+    StockList:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+        hasMore:
+          description: Hay más de los que caben en `limit`.
+          type: boolean
+
+    WarehouseStock:
+      type: object
+      required: [warehouse, onHand]
+      properties:
+        warehouse:
+          $ref: '#/components/schemas/WarehouseRef'
+        onHand:
+          $ref: '#/components/schemas/StockQuantity'
+
+    ProductStock:
+      type: object
+      required: [stock, warehouses]
+      properties:
+        stock:
+          $ref: '#/components/schemas/StockItem'
+        warehouses:
+          type: array
+          items:
+            $ref: '#/components/schemas/WarehouseStock'
+
+    StockMovementKind:
+      type: string
+      description: Entrada de compra, salida a cliente, recuento o traspaso.
+      enum: [receipt, delivery, adjustment, transfer]
+
+    StockMovement:
+      type: object
+      required: [id, date, kind, product, warehouse, quantity, voided, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/StockMovementKind'
+        product:
+          $ref: '#/components/schemas/StockProduct'
+        warehouse:
+          $ref: '#/components/schemas/WarehouseRef'
+        quantity:
+          description: Positiva si entra; negativa si sale.
+          $ref: '#/components/schemas/StockQuantity'
+        document:
+          description: La recepción o el albarán.
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        voided:
+          description: Deshace el de un documento anulado.
+          type: boolean
+        note:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+
+    StockMovementPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    StockMovementList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+
+    StockLineInput:
+      type: object
+      additionalProperties: false
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          description: En un recuento, lo que hay; en un traspaso, lo que se mueve.
+          type: string
+          pattern: '^\d{1,15}(\.\d{1,4})?$'
+
+    StockAdjustmentInput:
+      type: object
+      additionalProperties: false
+      required: [warehouseId, date, lines]
+      properties:
+        warehouseId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        note:
+          type: [string, 'null']
+          maxLength: 200
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/StockLineInput'
+
+    StockTransferInput:
+      type: object
+      additionalProperties: false
+      required: [fromWarehouseId, toWarehouseId, date, lines]
+      properties:
+        fromWarehouseId:
+          type: string
+          format: uuid
+        toWarehouseId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        note:
+          type: [string, 'null']
+          maxLength: 200
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/StockLineInput'
+
     SearchKind:
       type: string
       enum: [company, contact, opportunity, quote, sales_order, invoice, purchase_order, supplier_invoice]
@@ -8799,8 +9350,9 @@ components:
           purchase-order:read, purchase-order:edit, supplier-invoice:read, supplier-invoice:edit, supplier-invoice:pay,
           treasury:read, treasury:edit,
           accounting:read, accounting:edit, accounting:close,
+          inventory:read, inventory:edit,
           opportunity:read, opportunity:edit, activity:read, activity:edit]
-        modules: [crm, sales, invoicing, purchasing, treasury, accounting]
+        modules: [crm, sales, invoicing, purchasing, treasury, accounting, inventory]
     CompanyAcme:
       value:
         id: 0b6f1c3e-9a43-4d0e-8f1e-7f6a2b1c9d10
