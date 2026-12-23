@@ -66,7 +66,7 @@ public abstract class ApiTest extends IntegrationTest {
 	/** Proveedor, y no cliente. */
 	protected String supplier() throws Exception {
 		return id(postAs("/companies", """
-				{"name": "Arcillas del Norte S.A.", "taxId": "A50000003", "email": "ventas@arcillas.test",
+				{"name": "Arcillas del Norte S.A.", "taxId": "A50000009", "email": "ventas@arcillas.test",
 				 "isCustomer": false, "isSupplier": true}"""));
 	}
 

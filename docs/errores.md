@@ -130,6 +130,31 @@ Cada elemento de `errors[]` tiene `field` (ruta del campo: `taxId`, `lines[2].qu
 | --- | --- | --- |
 | `product.not_found` | 404 | El producto no existe o es de otro tenant. |
 | `product.reference.duplicate` | 409 | Ya hay un producto con esa referencia en el tenant (sin distinguir mayúsculas). |
+| `product_family.in_use` | 409 | Se quita una familia que tiene productos o reglas de tarifa. |
+| `price_list.not_found` | 404 | La tarifa no existe o es de otro tenant. |
+
+Validación (422, en `errors[]`): `product_family.name.duplicate`, `product_family.unknown`, `product_family.count`,
+`price_list.name.duplicate`, `price_list.rules.size`, `price_list.rule.target` (hace falta un producto o una familia que
+exista), `price_list.rule.duplicate` y `price_list.rule.value` (un precio o un descuento; una familia, solo descuento).
+
+### sales
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `quote.not_found` | 404 | El presupuesto no existe o es de otro tenant. |
+| `quote.closed` | 409 | Se intenta cambiar, enviar, aceptar o rechazar uno ya aceptado o rechazado. |
+| `quote.not_draft` | 409 | Se intenta borrar un presupuesto ya enviado. |
+| `sales_order.not_found` | 404 | El pedido no existe o es de otro tenant. |
+| `sales_order.in_progress` | 409 | Se intenta cambiar o cancelar un pedido con algo entregado o facturado. |
+| `sales_order.cancelled` | 409 | Se intenta entregar, facturar o cambiar un pedido cancelado. |
+| `sales_order.nothing_to_invoice` | 409 | No hay nada entregado sin facturar ni servicios pendientes. |
+| `delivery_note.not_found` | 404 | El albarán no existe o es de otro tenant. |
+| `delivery_note.invoiced` | 409 | Se intenta anular un albarán ya facturado. |
+| `delivery_note.voided` | 409 | El albarán ya está anulado. |
+
+Validación (422, en `errors[]`): `quote.valid_until.before_date`, `quantity.negative`, `delivery.before_order`,
+`order_line.unknown` (no es del pedido o está repetida) y `order_line.exceeds` (pasa de lo pendiente). Las líneas usan los
+mismos códigos que las de una factura.
 
 ### invoicing
 

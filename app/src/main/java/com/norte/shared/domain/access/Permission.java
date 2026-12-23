@@ -25,6 +25,14 @@ public enum Permission {
 	/** Ver a los compañeros para asignarles trabajo (paso 2.5). */
 	USER_READ("user:read", null),
 
+	QUOTE_READ("quote:read", BusinessModule.SALES),
+	/** Crear, cambiar, enviar y cerrar presupuestos. */
+	QUOTE_EDIT("quote:edit", BusinessModule.SALES),
+	/** Pedidos de venta y albaranes. */
+	SALES_ORDER_READ("sales-order:read", BusinessModule.SALES),
+	/** Crear, cambiar, cancelar y entregar pedidos. */
+	SALES_ORDER_EDIT("sales-order:edit", BusinessModule.SALES),
+
 	INVOICE_READ("invoice:read", BusinessModule.INVOICING),
 	/** Crear y modificar borradores. */
 	INVOICE_EDIT("invoice:edit", BusinessModule.INVOICING),

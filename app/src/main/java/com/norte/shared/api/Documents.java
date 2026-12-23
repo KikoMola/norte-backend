@@ -2,12 +2,15 @@ package com.norte.shared.api;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import com.norte.contract.model.DocumentLineDto;
 import com.norte.contract.model.DocumentLineInputDto;
+import com.norte.contract.model.DocumentRefDto;
 import com.norte.contract.model.DocumentTaxKindDto;
 import com.norte.contract.model.DocumentTaxLineDto;
 import com.norte.contract.model.DocumentTotalsDto;
+import com.norte.contract.model.FulfilmentStatusDto;
 import com.norte.contract.model.MoneyDto;
 import com.norte.contract.model.PostalAddressDto;
 import com.norte.contract.model.ProductUnitDto;
@@ -16,6 +19,7 @@ import com.norte.shared.domain.Money;
 import com.norte.shared.domain.error.ValidationException;
 import com.norte.shared.domain.pricing.DocumentCalculator.TaxLine;
 import com.norte.shared.domain.pricing.DocumentCalculator.Totals;
+import com.norte.shared.domain.pricing.Fulfilment;
 import com.norte.shared.domain.pricing.LineData;
 
 /** Del contrato al dominio y al revés para lo común a todos los documentos (paso 3.1): líneas, desglose e importes. */
@@ -92,6 +96,17 @@ public final class Documents {
 	public static DocumentTotalsDto totals(Totals totals) {
 		return new DocumentTotalsDto(money(totals.base()), money(totals.vat()), money(totals.surcharge()),
 				money(totals.withholding()), money(totals.total()));
+	}
+
+	/** Otro documento por su número; un borrador de factura aún no tiene. */
+	public static DocumentRefDto ref(UUID id, String number) {
+		var dto = new DocumentRefDto(id);
+		dto.setNumber(number);
+		return dto;
+	}
+
+	public static FulfilmentStatusDto fulfilment(Fulfilment status) {
+		return FulfilmentStatusDto.fromValue(status.code());
 	}
 
 	public static PostalAddressDto address(String line1, String line2, String postalCode, String city, String province,

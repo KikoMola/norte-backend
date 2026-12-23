@@ -2643,7 +2643,7 @@ paths:
       summary: El cliente acepta
       description: |
         Crea el pedido de venta con las mismas líneas y precios; va en `salesOrder`. Exige `quote:edit`,
-        `sales_order:edit` e `If-Match`.
+        `sales-order:edit` e `If-Match`.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2720,7 +2720,7 @@ paths:
       tags: [sales-orders]
       operationId: listSalesOrders
       summary: Lista los pedidos de venta
-      description: Del más reciente al más antiguo. Exige `sales_order:read` y el módulo `sales`.
+      description: Del más reciente al más antiguo. Exige `sales-order:read` y el módulo `sales`.
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -2763,7 +2763,7 @@ paths:
       tags: [sales-orders]
       operationId: createSalesOrder
       summary: Crea un pedido de venta
-      description: Confirmado desde el principio. Exige `sales_order:edit`.
+      description: Confirmado desde el principio. Exige `sales-order:edit`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2805,7 +2805,7 @@ paths:
       tags: [sales-orders]
       operationId: getSalesOrder
       summary: Detalle de un pedido de venta
-      description: Con lo entregado y facturado de cada línea, sus albaranes y sus facturas. Exige `sales_order:read`.
+      description: Con lo entregado y facturado de cada línea, sus albaranes y sus facturas. Exige `sales-order:read`.
       responses:
         '200':
           description: Pedido
@@ -2829,7 +2829,7 @@ paths:
       operationId: updateSalesOrder
       summary: Cambia un pedido de venta
       description: |
-        Solo mientras no se haya entregado ni facturado nada (409 `sales_order.in_progress`). Exige `sales_order:edit`
+        Solo mientras no se haya entregado ni facturado nada (409 `sales_order.in_progress`). Exige `sales-order:edit`
         e `If-Match`.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -2873,7 +2873,7 @@ paths:
       tags: [sales-orders]
       operationId: cancelSalesOrder
       summary: Cancela un pedido
-      description: Solo mientras no se haya entregado ni facturado nada. Exige `sales_order:edit` e `If-Match`.
+      description: Solo mientras no se haya entregado ni facturado nada. Exige `sales-order:edit` e `If-Match`.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       responses:
@@ -2908,7 +2908,7 @@ paths:
       summary: Entrega un pedido
       description: |
         Crea un albarán con lo que sale. Ninguna línea puede pasar de lo que queda por entregar. Exige
-        `sales_order:edit`.
+        `sales-order:edit`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2954,7 +2954,7 @@ paths:
       summary: Factura un pedido
       description: |
         Crea un borrador de factura con lo entregado y aún sin facturar, y con lo pendiente de los servicios, que no
-        se entregan. Si el borrador se borra, vuelve a quedar pendiente. Exige `sales_order:edit`, `invoice:edit` y el
+        se entregan. Si el borrador se borra, vuelve a quedar pendiente. Exige `sales-order:edit`, `invoice:edit` y el
         módulo `invoicing`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2989,7 +2989,7 @@ paths:
       tags: [delivery-notes]
       operationId: listDeliveryNotes
       summary: Lista los albaranes
-      description: Del más reciente al más antiguo. Exige `sales_order:read` y el módulo `sales`.
+      description: Del más reciente al más antiguo. Exige `sales-order:read` y el módulo `sales`.
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -3022,7 +3022,7 @@ paths:
       tags: [delivery-notes]
       operationId: getDeliveryNote
       summary: Detalle de un albarán
-      description: Exige `sales_order:read`.
+      description: Exige `sales-order:read`.
       responses:
         '200':
           description: Albarán
@@ -3046,7 +3046,7 @@ paths:
       tags: [delivery-notes]
       operationId: getDeliveryNotePdf
       summary: Enlace de descarga del PDF
-      description: Sin precios. Exige `sales_order:read`.
+      description: Sin precios. Exige `sales-order:read`.
       responses:
         '200':
           description: Enlace de descarga
@@ -3072,7 +3072,7 @@ paths:
       summary: Anula un albarán
       description: |
         Lo entregado vuelve a estar pendiente en el pedido. Si ya está facturado no se puede (409
-        `delivery_note.invoiced`). Exige `sales_order:edit`.
+        `delivery_note.invoiced`). Exige `sales-order:edit`.
       responses:
         '200':
           description: Albarán anulado
@@ -5377,7 +5377,7 @@ components:
 
     SalesOrder:
       type: object
-      required: [id, number, status, deliveryStatus, invoicingStatus, customer, orderDate, equivalenceSurcharge, lines,
+      required: [id, number, status, deliveryStatus, invoicingStatus, invoiceable, customer, orderDate, equivalenceSurcharge, lines,
         taxes, totals, deliveryNotes, invoices, createdAt, updatedAt]
       properties:
         id:
@@ -5393,6 +5393,9 @@ components:
           $ref: '#/components/schemas/FulfilmentStatus'
         invoicingStatus:
           $ref: '#/components/schemas/FulfilmentStatus'
+        invoiceable:
+          type: boolean
+          description: Hay algo que facturar ya, entregado sin facturar o servicios.
         customer:
           $ref: '#/components/schemas/PartyRef'
         orderDate:
@@ -5438,7 +5441,7 @@ components:
 
     SalesOrderSummary:
       type: object
-      required: [id, number, status, deliveryStatus, invoicingStatus, customer, orderDate, total]
+      required: [id, number, status, deliveryStatus, invoicingStatus, invoiceable, customer, orderDate, total]
       properties:
         id:
           type: string
@@ -5451,6 +5454,9 @@ components:
           $ref: '#/components/schemas/FulfilmentStatus'
         invoicingStatus:
           $ref: '#/components/schemas/FulfilmentStatus'
+        invoiceable:
+          type: boolean
+          description: Hay algo que facturar ya, entregado sin facturar o servicios.
         customer:
           $ref: '#/components/schemas/PartyRef'
         orderDate:
@@ -5637,8 +5643,9 @@ components:
         roles: [admin, user]
         permissions: [company:read, company:edit, product:read, product:edit, settings:read, settings:edit,
           invoice:read, invoice:edit, invoice:issue, invoice:send, invoice:collect, user:read,
+          quote:read, quote:edit, sales-order:read, sales-order:edit,
           opportunity:read, opportunity:edit, activity:read, activity:edit]
-        modules: [crm, invoicing]
+        modules: [crm, sales, invoicing]
     CompanyAcme:
       value:
         id: 0b6f1c3e-9a43-4d0e-8f1e-7f6a2b1c9d10
