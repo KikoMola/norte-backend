@@ -58,6 +58,9 @@ public class Product {
 	@Column(name = "tax_type_id", nullable = false)
 	private UUID taxTypeId;
 
+	@Column(name = "family_id")
+	private UUID familyId;
+
 	@Column(nullable = false)
 	private boolean archived;
 
@@ -95,6 +98,7 @@ public class Product {
 		this.unit = details.unit().code();
 		this.unitPrice = details.unitPrice();
 		this.taxTypeId = details.taxTypeId();
+		this.familyId = details.familyId();
 		this.archived = details.archived();
 		this.updatedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
 	}
@@ -105,7 +109,7 @@ public class Product {
 
 	public Details details() {
 		return new Details(Kind.fromCode(kind).orElseThrow(), reference, name, description,
-				Unit.fromCode(unit).orElseThrow(), unitPrice, taxTypeId, archived);
+				Unit.fromCode(unit).orElseThrow(), unitPrice, taxTypeId, familyId, archived);
 	}
 
 	public String name() {
@@ -128,9 +132,10 @@ public class Product {
 	 * Datos editables.
 	 * @param unitPrice en euros, sin impuestos
 	 * @param taxTypeId tipo impositivo de IVA
+	 * @param familyId familia (paso 3.2), o {@code null}
 	 */
 	public record Details(Kind kind, String reference, String name, String description, Unit unit,
-			BigDecimal unitPrice, UUID taxTypeId, boolean archived) {
+			BigDecimal unitPrice, UUID taxTypeId, UUID familyId, boolean archived) {
 
 		public Details {
 			Objects.requireNonNull(kind, "kind");

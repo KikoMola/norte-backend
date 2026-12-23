@@ -17,6 +17,7 @@ import com.norte.shared.domain.access.Permission;
 @Target(ElementType.METHOD)
 public @interface RequiresPermission {
 
-	Permission value();
+	/** Todos los que hacen falta, normalmente uno. */
+	Permission[] value();
 
 }

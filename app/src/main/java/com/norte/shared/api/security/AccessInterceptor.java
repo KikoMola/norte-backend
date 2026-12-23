@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.norte.shared.application.AccessService;
 import com.norte.shared.domain.access.BusinessModule;
+import com.norte.shared.domain.access.Permission;
 import com.norte.shared.domain.access.TenantAccess;
 import com.norte.shared.domain.error.ForbiddenException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -49,8 +50,16 @@ class AccessInterceptor implements HandlerInterceptor {
 		if (module.isPresent() && !access.hasModule(module.get())) {
 			throw new ForbiddenException("module.disabled", "Tu organización no tiene contratado este módulo");
 		}
-		if (required != null && !access.can(required.value())) {
-			throw new ForbiddenException("auth.forbidden", "No tienes permiso para esta acción");
+		if (required != null) {
+			for (Permission permission : required.value()) {
+				// Una acción que también usa otro módulo, como facturar un pedido, lo necesita contratado.
+				if (permission.module().filter(other -> !access.hasModule(other)).isPresent()) {
+					throw new ForbiddenException("module.disabled", "Tu organización no tiene contratado este módulo");
+				}
+				if (!access.can(permission)) {
+					throw new ForbiddenException("auth.forbidden", "No tienes permiso para esta acción");
+				}
+			}
 		}
 		return true;
 	}

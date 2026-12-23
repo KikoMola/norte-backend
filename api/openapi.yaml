@@ -38,6 +38,14 @@ tags:
     description: Oportunidades y embudo de ventas (módulo contratable `crm`)
   - name: activities
     description: Llamadas, reuniones, tareas y emails del CRM (módulo contratable `crm`)
+  - name: price-lists
+    description: Familias de productos y tarifas de venta (módulo `catalog`)
+  - name: quotes
+    description: Presupuestos (módulo contratable `sales`)
+  - name: sales-orders
+    description: Pedidos de venta (módulo contratable `sales`)
+  - name: delivery-notes
+    description: Albaranes (módulo contratable `sales`)
   - name: search
     description: Búsqueda global de la paleta de comandos
 
@@ -2148,6 +2156,941 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /product-families:
+    get:
+      tags: [price-lists]
+      operationId: listProductFamilies
+      summary: Familias de productos
+      description: Por orden alfabético, con cuántos productos tiene cada una. Exige `product:read`.
+      responses:
+        '200':
+          description: Familias
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductFamilyList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [price-lists]
+      operationId: replaceProductFamilies
+      summary: Cambia las familias
+      description: |
+        Sustituye la lista entera: las que llegan sin `id` se crean y las que faltan se borran. Una familia con
+        productos o con reglas de tarifa no se puede borrar (409 `product_family.in_use`). Exige `product:edit` e
+        `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductFamilyListInput'
+      responses:
+        '200':
+          description: Familias
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductFamilyList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /price-lists:
+    get:
+      tags: [price-lists]
+      operationId: listPriceLists
+      summary: Tarifas
+      description: Por nombre, sin sus reglas. Exige `product:read`.
+      responses:
+        '200':
+          description: Tarifas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceListSummaryList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [price-lists]
+      operationId: createPriceList
+      summary: Crea una tarifa
+      description: Exige `product:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceListInput'
+      responses:
+        '201':
+          description: Tarifa creada
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /price-lists/{priceListId}:
+    parameters:
+      - $ref: '#/components/parameters/PriceListId'
+    get:
+      tags: [price-lists]
+      operationId: getPriceList
+      summary: Detalle de una tarifa
+      description: Con sus reglas y sus clientes. Exige `product:read`.
+      responses:
+        '200':
+          description: Tarifa
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [price-lists]
+      operationId: updatePriceList
+      summary: Cambia una tarifa
+      description: |
+        Sustituye sus datos, sus reglas y sus clientes. Los documentos ya hechos no cambian. Exige `product:edit` e
+        `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceListInput'
+      responses:
+        '200':
+          description: Tarifa
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [price-lists]
+      operationId: deletePriceList
+      summary: Borra una tarifa
+      description: Sus clientes vuelven al precio del catálogo. Exige `product:edit`.
+      responses:
+        '204':
+          description: Tarifa borrada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /products/{productId}/price:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [price-lists]
+      operationId: getProductPrice
+      summary: Precio de un producto para un cliente
+      description: |
+        El de su tarifa: manda la regla del producto, después la de su familia y después el descuento general. Sin
+        tarifa, el del catálogo. Exige `product:read`.
+      parameters:
+        - name: customerId
+          in: query
+          description: Cliente; sin él, el precio del catálogo.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Precio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPrice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /quotes:
+    get:
+      tags: [quotes]
+      operationId: listQuotes
+      summary: Lista los presupuestos
+      description: |
+        Del más reciente al más antiguo. `q` busca en el número o en el nombre del cliente. Exige `quote:read` y el
+        módulo `sales`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el cliente.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: |
+            `open` (borradores y enviados, por defecto), `accepted`, `rejected` o `all`.
+          schema:
+            type: string
+            enum: [open, accepted, rejected, all]
+            default: open
+        - name: customerId
+          in: query
+          description: Solo los de este cliente.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Página de presupuestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [quotes]
+      operationId: createQuote
+      summary: Crea un presupuesto
+      description: En borrador y ya con número. Exige `quote:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteInput'
+      responses:
+        '201':
+          description: Presupuesto creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /quotes/{quoteId}:
+    parameters:
+      - $ref: '#/components/parameters/QuoteId'
+    get:
+      tags: [quotes]
+      operationId: getQuote
+      summary: Detalle de un presupuesto
+      description: Exige `quote:read`.
+      responses:
+        '200':
+          description: Presupuesto
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [quotes]
+      operationId: updateQuote
+      summary: Cambia un presupuesto
+      description: |
+        Se puede cambiar mientras el cliente no conteste: si ya estaba enviado, vuelve a borrador. Uno aceptado o
+        rechazado no se cambia (409 `quote.closed`). Exige `quote:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteInput'
+      responses:
+        '200':
+          description: Presupuesto
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [quotes]
+      operationId: deleteQuote
+      summary: Borra un presupuesto
+      description: Solo un borrador (409 `quote.not_draft`). Exige `quote:edit`.
+      responses:
+        '204':
+          description: Presupuesto borrado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /quotes/{quoteId}/pdf:
+    parameters:
+      - $ref: '#/components/parameters/QuoteId'
+    get:
+      tags: [quotes]
+      operationId: getQuotePdf
+      summary: Enlace de descarga del PDF
+      description: Con los datos actuales, firmado y de corta duración. Exige `quote:read`.
+      responses:
+        '200':
+          description: Enlace de descarga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /quotes/{quoteId}/send:
+    parameters:
+      - $ref: '#/components/parameters/QuoteId'
+    post:
+      tags: [quotes]
+      operationId: sendQuote
+      summary: Envía el presupuesto
+      description: |
+        Por correo y con el PDF adjunto; pasa a enviado. Con `byEmail` a `false` solo se marca como enviado. Exige
+        `quote:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteSendInput'
+      responses:
+        '200':
+          description: Presupuesto enviado
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /quotes/{quoteId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/QuoteId'
+    post:
+      tags: [quotes]
+      operationId: acceptQuote
+      summary: El cliente acepta
+      description: |
+        Crea el pedido de venta con las mismas líneas y precios; va en `salesOrder`. Exige `quote:edit`,
+        `sales_order:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Presupuesto aceptado
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /quotes/{quoteId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/QuoteId'
+    post:
+      tags: [quotes]
+      operationId: rejectQuote
+      summary: El cliente rechaza
+      description: Con un motivo opcional. Exige `quote:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRejection'
+      responses:
+        '200':
+          description: Presupuesto rechazado
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /sales-orders:
+    get:
+      tags: [sales-orders]
+      operationId: listSalesOrders
+      summary: Lista los pedidos de venta
+      description: Del más reciente al más antiguo. Exige `sales_order:read` y el módulo `sales`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el cliente.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: |
+            `open` (sin terminar, por defecto), `to_deliver`, `to_invoice`, `completed`, `cancelled` o `all`.
+          schema:
+            type: string
+            enum: [open, to_deliver, to_invoice, completed, cancelled, all]
+            default: open
+        - name: customerId
+          in: query
+          description: Solo los de este cliente.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Página de pedidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [sales-orders]
+      operationId: createSalesOrder
+      summary: Crea un pedido de venta
+      description: Confirmado desde el principio. Exige `sales_order:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderInput'
+      responses:
+        '201':
+          description: Pedido creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /sales-orders/{salesOrderId}:
+    parameters:
+      - $ref: '#/components/parameters/SalesOrderId'
+    get:
+      tags: [sales-orders]
+      operationId: getSalesOrder
+      summary: Detalle de un pedido de venta
+      description: Con lo entregado y facturado de cada línea, sus albaranes y sus facturas. Exige `sales_order:read`.
+      responses:
+        '200':
+          description: Pedido
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [sales-orders]
+      operationId: updateSalesOrder
+      summary: Cambia un pedido de venta
+      description: |
+        Solo mientras no se haya entregado ni facturado nada (409 `sales_order.in_progress`). Exige `sales_order:edit`
+        e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderInput'
+      responses:
+        '200':
+          description: Pedido
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /sales-orders/{salesOrderId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/SalesOrderId'
+    post:
+      tags: [sales-orders]
+      operationId: cancelSalesOrder
+      summary: Cancela un pedido
+      description: Solo mientras no se haya entregado ni facturado nada. Exige `sales_order:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Pedido cancelado
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /sales-orders/{salesOrderId}/delivery-notes:
+    parameters:
+      - $ref: '#/components/parameters/SalesOrderId'
+    post:
+      tags: [sales-orders]
+      operationId: deliverSalesOrder
+      summary: Entrega un pedido
+      description: |
+        Crea un albarán con lo que sale. Ninguna línea puede pasar de lo que queda por entregar. Exige
+        `sales_order:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryInput'
+      responses:
+        '201':
+          description: Albarán creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryNote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /sales-orders/{salesOrderId}/invoice:
+    parameters:
+      - $ref: '#/components/parameters/SalesOrderId'
+    post:
+      tags: [sales-orders]
+      operationId: invoiceSalesOrder
+      summary: Factura un pedido
+      description: |
+        Crea un borrador de factura con lo entregado y aún sin facturar, y con lo pendiente de los servicios, que no
+        se entregan. Si el borrador se borra, vuelve a quedar pendiente. Exige `sales_order:edit`, `invoice:edit` y el
+        módulo `invoicing`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Borrador de factura creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderInvoiceRef'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /delivery-notes:
+    get:
+      tags: [delivery-notes]
+      operationId: listDeliveryNotes
+      summary: Lista los albaranes
+      description: Del más reciente al más antiguo. Exige `sales_order:read` y el módulo `sales`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el cliente.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Página de albaranes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryNotePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /delivery-notes/{deliveryNoteId}:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryNoteId'
+    get:
+      tags: [delivery-notes]
+      operationId: getDeliveryNote
+      summary: Detalle de un albarán
+      description: Exige `sales_order:read`.
+      responses:
+        '200':
+          description: Albarán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryNote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /delivery-notes/{deliveryNoteId}/pdf:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryNoteId'
+    get:
+      tags: [delivery-notes]
+      operationId: getDeliveryNotePdf
+      summary: Enlace de descarga del PDF
+      description: Sin precios. Exige `sales_order:read`.
+      responses:
+        '200':
+          description: Enlace de descarga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /delivery-notes/{deliveryNoteId}/void:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryNoteId'
+    post:
+      tags: [delivery-notes]
+      operationId: voidDeliveryNote
+      summary: Anula un albarán
+      description: |
+        Lo entregado vuelve a estar pendiente en el pedido. Si ya está facturado no se puede (409
+        `delivery_note.invoiced`). Exige `sales_order:edit`.
+      responses:
+        '200':
+          description: Albarán anulado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryNote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /search:
     get:
       tags: [search]
@@ -2207,6 +3150,42 @@ components:
         example: '"3"'
 
   parameters:
+    PriceListId:
+      name: priceListId
+      in: path
+      required: true
+      description: Identificador de la tarifa.
+      schema:
+        type: string
+        format: uuid
+
+    QuoteId:
+      name: quoteId
+      in: path
+      required: true
+      description: Identificador del presupuesto.
+      schema:
+        type: string
+        format: uuid
+
+    SalesOrderId:
+      name: salesOrderId
+      in: path
+      required: true
+      description: Identificador del pedido de venta.
+      schema:
+        type: string
+        format: uuid
+
+    DeliveryNoteId:
+      name: deliveryNoteId
+      in: path
+      required: true
+      description: Identificador del albarán.
+      schema:
+        type: string
+        format: uuid
+
     Cursor:
       name: cursor
       in: query
@@ -3083,6 +4062,10 @@ components:
           type: string
           format: uuid
           description: Tipo de IVA que se aplica (un tipo impositivo de clase `vat`).
+        familyId:
+          type: [string, 'null']
+          format: uuid
+          description: Familia, para agrupar el catálogo y para las tarifas.
         archived:
           type: boolean
           default: false
@@ -3966,9 +4949,653 @@ components:
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
 
+    ProductFamily:
+      type: object
+      required: [id, name, productCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        productCount:
+          description: Productos que son de ella; con alguno no se puede borrar.
+          type: integer
+          format: int32
+
+    ProductFamilyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductFamily'
+
+    ProductFamilyInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        id:
+          description: Sin id, familia nueva.
+          type: [string, 'null']
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+
+    ProductFamilyListInput:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ProductFamilyInput'
+
+    PriceListRule:
+      type: object
+      description: Un precio o un descuento para un producto, o un descuento para una familia.
+      additionalProperties: false
+      properties:
+        productId:
+          description: Uno de los dos, producto o familia.
+          type: [string, 'null']
+          format: uuid
+        familyId:
+          type: [string, 'null']
+          format: uuid
+        unitPrice:
+          description: Precio fijo sin impuestos; solo para un producto.
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        discount:
+          description: Descuento sobre el precio del catálogo.
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+
+    PriceListInput:
+      type: object
+      additionalProperties: false
+      required: [name, rules, customerIds]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        discount:
+          description: Descuento general, para lo que no tenga regla.
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+        rules:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/PriceListRule'
+        customerIds:
+          description: Clientes a los que se aplica. Un cliente tiene como mucho una tarifa; si ya tenía otra, la deja.
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+
+    PriceList:
+      type: object
+      required: [id, name, rules, customers, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceListRule'
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartyRef'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PriceListSummary:
+      type: object
+      required: [id, name, ruleCount, customerCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+        ruleCount:
+          type: integer
+          format: int32
+        customerCount:
+          type: integer
+          format: int32
+
+    PriceListSummaryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceListSummary'
+
+    ProductPrice:
+      type: object
+      required: [unitPrice]
+      properties:
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Rate'
+            - type: 'null'
+        priceListId:
+          type: [string, 'null']
+          format: uuid
+        priceListName:
+          description: Tarifa de la que sale; `null` si es el precio del catálogo.
+          type: [string, 'null']
+
+    PartyRef:
+      type: object
+      description: Una empresa por su nombre.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    DocumentRef:
+      type: object
+      description: Otro documento por su número.
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `null` en un borrador de factura.
+          type: [string, 'null']
+
+    QuoteStatus:
+      type: string
+      description: |
+        `draft`, sin enviar. `sent`, a la espera del cliente. `accepted`, con pedido. `rejected`, el cliente no lo quiere.
+      enum: [draft, sent, accepted, rejected]
+
+    QuoteInput:
+      type: object
+      additionalProperties: false
+      required: [customerId, issueDate, validUntil, lines]
+      properties:
+        customerId:
+          description: Empresa marcada como cliente.
+          type: string
+          format: uuid
+        issueDate:
+          description: Decide los porcentajes de IVA y el ejercicio del número.
+          type: string
+          format: date
+        validUntil:
+          description: Último día en que se mantiene el precio.
+          type: string
+          format: date
+        opportunityId:
+          description: Oportunidad de la que sale.
+          type: [string, 'null']
+          format: uuid
+        equivalenceSurcharge:
+          type: boolean
+          default: false
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DocumentLineInput'
+
+    Quote:
+      type: object
+      required: [id, number, status, expired, customer, issueDate, validUntil, equivalenceSurcharge, lines, taxes,
+        totals, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `P2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/QuoteStatus'
+        expired:
+          description: Sigue sin respuesta y ya ha pasado `validUntil`.
+          type: boolean
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        issueDate:
+          type: string
+          format: date
+        validUntil:
+          type: string
+          format: date
+        opportunityId:
+          type: [string, 'null']
+          format: uuid
+        equivalenceSurcharge:
+          type: boolean
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentLine'
+        taxes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentTaxLine'
+        totals:
+          $ref: '#/components/schemas/DocumentTotals'
+        salesOrder:
+          description: El pedido, si se ha aceptado.
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        rejectionReason:
+          type: [string, 'null']
+        sentAt:
+          type: [string, 'null']
+          format: date-time
+        sentTo:
+          type: [string, 'null']
+        closedAt:
+          description: Cuándo se aceptó o se rechazó.
+          type: [string, 'null']
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    QuoteSummary:
+      type: object
+      required: [id, number, status, expired, customer, issueDate, validUntil, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/QuoteStatus'
+        expired:
+          type: boolean
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        issueDate:
+          type: string
+          format: date
+        validUntil:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+
+    QuotePage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    QuoteSendInput:
+      type: object
+      additionalProperties: false
+      properties:
+        byEmail:
+          description: Con `false` solo se marca como enviado, sin correo.
+          type: boolean
+          default: true
+        to:
+          description: Sin él, al correo del cliente.
+          type: [string, 'null']
+          maxLength: 254
+        message:
+          type: [string, 'null']
+          maxLength: 1000
+
+    QuoteRejection:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: [string, 'null']
+          maxLength: 500
+
+    SalesOrderStatus:
+      type: string
+      description: |
+        `completed` cuando está todo entregado y facturado.
+      enum: [confirmed, completed, cancelled]
+
+    FulfilmentStatus:
+      type: string
+      description: Cuánto se ha entregado, recibido o facturado. `not_needed` si no hay nada que entregar.
+      enum: [pending, partial, done, not_needed]
+
+    SalesOrderInput:
+      type: object
+      additionalProperties: false
+      required: [customerId, orderDate, lines]
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        orderDate:
+          type: string
+          format: date
+        expectedDate:
+          description: Entrega prevista.
+          type: [string, 'null']
+          format: date
+        customerReference:
+          description: Número de pedido del cliente.
+          type: [string, 'null']
+          maxLength: 60
+        equivalenceSurcharge:
+          type: boolean
+          default: false
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DocumentLineInput'
+
+    SalesOrderLine:
+      allOf:
+        - $ref: '#/components/schemas/DocumentLine'
+        - type: object
+          required: [id, needsDelivery, deliveredQuantity, invoicedQuantity]
+          properties:
+            id:
+              type: string
+              format: uuid
+            needsDelivery:
+              type: boolean
+              description: Un producto se entrega; un servicio o una línea libre, no.
+            deliveredQuantity:
+              $ref: '#/components/schemas/StockQuantity'
+            invoicedQuantity:
+              $ref: '#/components/schemas/StockQuantity'
+
+    StockQuantity:
+      type: string
+      description: Cantidad que puede ser cero o negativa, con hasta 4 decimales.
+      pattern: '^-?\d{1,15}(\.\d{1,4})?$'
+      examples: ['0', '12.5']
+
+    SalesOrder:
+      type: object
+      required: [id, number, status, deliveryStatus, invoicingStatus, customer, orderDate, equivalenceSurcharge, lines,
+        taxes, totals, deliveryNotes, invoices, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `PV2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/SalesOrderStatus'
+        deliveryStatus:
+          $ref: '#/components/schemas/FulfilmentStatus'
+        invoicingStatus:
+          $ref: '#/components/schemas/FulfilmentStatus'
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        orderDate:
+          type: string
+          format: date
+        expectedDate:
+          type: [string, 'null']
+          format: date
+        customerReference:
+          type: [string, 'null']
+        quote:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        equivalenceSurcharge:
+          type: boolean
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesOrderLine'
+        taxes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentTaxLine'
+        totals:
+          $ref: '#/components/schemas/DocumentTotals'
+        deliveryNotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryNoteSummary'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentRef'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SalesOrderSummary:
+      type: object
+      required: [id, number, status, deliveryStatus, invoicingStatus, customer, orderDate, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/SalesOrderStatus'
+        deliveryStatus:
+          $ref: '#/components/schemas/FulfilmentStatus'
+        invoicingStatus:
+          $ref: '#/components/schemas/FulfilmentStatus'
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        orderDate:
+          type: string
+          format: date
+        expectedDate:
+          type: [string, 'null']
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+
+    SalesOrderPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesOrderSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    SalesOrderInvoiceRef:
+      type: object
+      required: [invoiceId]
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+
+    DeliveryLineInput:
+      type: object
+      additionalProperties: false
+      required: [orderLineId, quantity]
+      properties:
+        orderLineId:
+          type: string
+          format: uuid
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+
+    DeliveryInput:
+      type: object
+      additionalProperties: false
+      required: [deliveredOn, lines]
+      properties:
+        deliveredOn:
+          type: string
+          format: date
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DeliveryLineInput'
+
+    DeliveryNoteLine:
+      type: object
+      required: [description, quantity, unit]
+      properties:
+        productId:
+          type: [string, 'null']
+          format: uuid
+        description:
+          type: string
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+
+    DeliveryNoteStatus:
+      type: string
+      description: |
+        `voided`, anulado: su mercancía vuelve a estar pendiente.
+      enum: [delivered, voided]
+
+    DeliveryNote:
+      type: object
+      required: [id, number, status, customer, address, salesOrder, deliveredOn, lines, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `A2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/DeliveryNoteStatus'
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        address:
+          description: La del cliente al entregar.
+          $ref: '#/components/schemas/PostalAddress'
+        salesOrder:
+          $ref: '#/components/schemas/DocumentRef'
+        deliveredOn:
+          type: string
+          format: date
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryNoteLine'
+        createdAt:
+          type: string
+          format: date-time
+
+    DeliveryNoteSummary:
+      type: object
+      required: [id, number, status, customer, salesOrder, deliveredOn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/DeliveryNoteStatus'
+        customer:
+          $ref: '#/components/schemas/PartyRef'
+        salesOrder:
+          $ref: '#/components/schemas/DocumentRef'
+        deliveredOn:
+          type: string
+          format: date
+
+    DeliveryNotePage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryNoteSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
     SearchKind:
       type: string
-      enum: [company, contact, opportunity, invoice]
+      enum: [company, contact, opportunity, quote, sales_order, invoice]
 
     SearchHit:
       type: object

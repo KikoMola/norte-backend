@@ -56,10 +56,16 @@ public class LinePricing {
 		return valid;
 	}
 
-	/** Como {@link #validate}, pero sin líneas también es un error. */
-	public List<LineData> validateSome(Violations check, List<LineInput> input, LocalDate date) {
+	/** Para presupuestos y pedidos: hace falta alguna línea y sus cantidades no pueden ser negativas. */
+	public List<LineData> validateOrder(Violations check, List<LineInput> input, LocalDate date) {
 		if (input == null || input.isEmpty()) {
 			check.add("lines", "invoice.lines.empty", "Hace falta al menos una línea.");
+			return List.of();
+		}
+		for (int i = 0; i < input.size(); i++) {
+			if (input.get(i).quantity() != null && input.get(i).quantity().signum() < 0) {
+				check.add("lines[" + i + "].quantity", "quantity.negative", "La cantidad tiene que ser mayor que cero.");
+			}
 		}
 		return validate(check, input, date);
 	}
