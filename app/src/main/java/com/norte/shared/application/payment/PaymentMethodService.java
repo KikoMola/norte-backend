@@ -2,6 +2,7 @@ package com.norte.shared.application.payment;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,8 +12,10 @@ import java.util.stream.Collectors;
 
 import com.norte.shared.application.TenantContext;
 import com.norte.shared.application.validation.Violations;
+import com.norte.shared.domain.Money;
 import com.norte.shared.domain.error.NotFoundException;
 import com.norte.shared.domain.error.StaleVersionException;
+import com.norte.shared.domain.error.ValidationException;
 import com.norte.shared.domain.payment.PaymentInstallment;
 import com.norte.shared.domain.payment.PaymentInstallmentRepository;
 import com.norte.shared.domain.payment.PaymentMethod;
@@ -68,6 +71,51 @@ public class PaymentMethodService {
 	@Transactional(readOnly = true)
 	public boolean exists(UUID id) {
 		return methods.existsById(id);
+	}
+
+	/** Cómo se paga con esa forma de pago; vacío si no hay o ya no existe. */
+	@Transactional(readOnly = true)
+	public Optional<Means> meansOf(UUID id) {
+		return id == null ? Optional.empty() : methods.findById(id).map(PaymentMethod::means);
+	}
+
+	/** La elegida o, sin ella, la que el tenant tenga por defecto. */
+	@Transactional(readOnly = true)
+	public PaymentMethodView resolve(Optional<UUID> chosen) {
+		return chosen.map(this::get)
+			.or(() -> list().stream().filter(view -> view.method().isDefault()).findFirst())
+			.orElseThrow(() -> ValidationException.of("paymentMethodId", "invoice.payment_method.missing",
+					"No hay forma de pago: elige una o marca una por defecto en Ajustes."));
+	}
+
+	/** Reglas de un cobro (paso 1.17) o de un pago (4.2): fecha, importe dentro de lo pendiente, forma de pago y nota. */
+	@Transactional(readOnly = true)
+	public ValidSettlement validateSettlement(Violations check, LocalDate paidOn, LocalDate issueDate,
+			BigDecimal rawAmount, Money outstanding, UUID paymentMethodId, String rawNote) {
+		if (paidOn == null) {
+			check.add("paidOn", "required", "Este campo es obligatorio.");
+		}
+		else if (paidOn.isBefore(issueDate)) {
+			check.add("paidOn", "payment.before_issue", "No puede ser anterior a la fecha de la factura.");
+		}
+		Money amount = null;
+		if (rawAmount == null || rawAmount.signum() <= 0 || rawAmount.stripTrailingZeros().scale() > 2) {
+			check.add("amount", "payment.amount.invalid", "Tiene que ser un importe mayor que cero, en céntimos.");
+		}
+		else {
+			amount = Money.of(rawAmount, Money.EUR);
+			if (amount.isGreaterThan(outstanding)) {
+				check.add("amount", "payment.amount.exceeds", "No puede pasar de lo que queda pendiente.");
+			}
+		}
+		if (paymentMethodId != null && !exists(paymentMethodId)) {
+			check.add("paymentMethodId", "payment_method.not_found", "No existe esa forma de pago.");
+		}
+		return new ValidSettlement(amount, check.optional("note", rawNote, 200));
+	}
+
+	/** Un cobro o pago ya validado; {@code amount} es {@code null} si no era correcto. */
+	public record ValidSettlement(Money amount, String note) {
 	}
 
 	@Transactional

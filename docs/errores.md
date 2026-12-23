@@ -166,6 +166,26 @@ mismos códigos que las de una factura.
 | `payment.not_found` | 404 | El cobro no existe o es de otra factura. |
 | `mail.delivery_failed` | 502 | El servidor de correo no ha aceptado el mensaje; se puede reintentar. |
 
+### purchasing
+
+| Código | Estado | Cuándo |
+| --- | --- | --- |
+| `purchase_order.not_found` | 404 | El pedido de compra no existe o es de otro tenant. |
+| `purchase_order.not_draft` | 409 | Se intenta borrar un pedido ya enviado. |
+| `purchase_order.not_sent` | 409 | Se intenta recibir un pedido que sigue en borrador. |
+| `purchase_order.in_progress` | 409 | Se intenta cambiar, cancelar o borrar un pedido con algo recibido o facturado. |
+| `purchase_order.cancelled` | 409 | Se intenta enviar, cambiar o recibir un pedido cancelado. |
+| `goods_receipt.not_found` | 404 | La recepción no existe o es de otro tenant. |
+| `goods_receipt.voided` | 409 | La recepción ya está anulada. |
+| `supplier_invoice.not_found` | 404 | La factura de proveedor no existe o es de otro tenant. |
+| `supplier_invoice.number.duplicate` | 409 | Ya hay una factura de ese proveedor con ese número (las anuladas no cuentan). |
+| `supplier_invoice.not_draft` | 409 | Se intenta cambiar, borrar o volver a registrar una factura ya registrada. |
+| `supplier_invoice.not_registered` | 409 | Se intenta pagar o anular una factura que no está registrada. |
+| `supplier_invoice.paid` | 409 | Se intenta anular una factura con pagos. |
+
+Validación (422, en `errors[]`): `purchase.supplier.invalid` (no existe o no es proveedor) y
+`supplier_invoice.order.invalid`. Los pagos usan los mismos códigos que los cobros de una factura.
+
 ### crm
 
 | Código | Estado | Cuándo |

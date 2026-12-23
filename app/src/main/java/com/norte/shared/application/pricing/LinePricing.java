@@ -143,6 +143,11 @@ public class LinePricing {
 				withholdingRate(withholdingTypeId, date));
 	}
 
+	/** Igual, con el porcentaje de retención que se guardó con el documento. */
+	public static Totals totals(List<LineData> lines, boolean equivalenceSurcharge, Optional<Percentage> withholding) {
+		return DocumentCalculator.calculate(calculatorLines(lines), equivalenceSurcharge, withholding);
+	}
+
 	private static List<DocumentCalculator.Line> calculatorLines(List<LineData> lines) {
 		return lines.stream()
 			.map(line -> new DocumentCalculator.Line(line.quantity(), line.unitPrice(), line.discount(), line.vatRate(),

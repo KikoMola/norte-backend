@@ -46,6 +46,12 @@ tags:
     description: Pedidos de venta (módulo contratable `sales`)
   - name: delivery-notes
     description: Albaranes (módulo contratable `sales`)
+  - name: purchase-orders
+    description: Pedidos de compra (módulo contratable `purchasing`)
+  - name: goods-receipts
+    description: Recepciones (módulo contratable `purchasing`)
+  - name: supplier-invoices
+    description: Facturas de proveedor (módulo contratable `purchasing`)
   - name: search
     description: Búsqueda global de la paleta de comandos
 
@@ -3091,6 +3097,724 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
 
+  /purchase-orders:
+    get:
+      tags: [purchase-orders]
+      operationId: listPurchaseOrders
+      summary: Lista los pedidos de compra
+      description: Del más reciente al más antiguo. Exige `purchase-order:read` y el módulo `purchasing`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el proveedor.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: |
+            `open` (sin recibir del todo, por defecto), `draft`, `to_receive`, `completed`, `cancelled` o `all`.
+          schema:
+            type: string
+            enum: [open, draft, to_receive, completed, cancelled, all]
+            default: open
+        - name: supplierId
+          in: query
+          description: Solo los de este proveedor.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Página de pedidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [purchase-orders]
+      operationId: createPurchaseOrder
+      summary: Crea un pedido de compra
+      description: En borrador y ya con número. Exige `purchase-order:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderInput'
+      responses:
+        '201':
+          description: Pedido creado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /purchase-orders/{purchaseOrderId}:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseOrderId'
+    get:
+      tags: [purchase-orders]
+      operationId: getPurchaseOrder
+      summary: Detalle de un pedido de compra
+      description: Con lo recibido de cada línea, sus recepciones y sus facturas. Exige `purchase-order:read`.
+      responses:
+        '200':
+          description: Pedido
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [purchase-orders]
+      operationId: updatePurchaseOrder
+      summary: Cambia un pedido de compra
+      description: |
+        Mientras no se haya recibido nada (409 `purchase_order.in_progress`); si ya estaba enviado, vuelve a borrador.
+        Exige `purchase-order:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderInput'
+      responses:
+        '200':
+          description: Pedido
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [purchase-orders]
+      operationId: deletePurchaseOrder
+      summary: Borra un pedido de compra
+      description: Solo un borrador (409 `purchase_order.not_draft`). Exige `purchase-order:edit`.
+      responses:
+        '204':
+          description: Pedido borrado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /purchase-orders/{purchaseOrderId}/pdf:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseOrderId'
+    get:
+      tags: [purchase-orders]
+      operationId: getPurchaseOrderPdf
+      summary: Enlace de descarga del PDF
+      description: Firmado y de corta duración. Exige `purchase-order:read`.
+      responses:
+        '200':
+          description: Enlace de descarga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /purchase-orders/{purchaseOrderId}/send:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseOrderId'
+    post:
+      tags: [purchase-orders]
+      operationId: sendPurchaseOrder
+      summary: Envía el pedido al proveedor
+      description: |
+        Por correo y con el PDF adjunto; pasa a enviado. Con `byEmail` a `false` solo se marca como enviado. Exige
+        `purchase-order:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderSendInput'
+      responses:
+        '200':
+          description: Pedido enviado
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /purchase-orders/{purchaseOrderId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseOrderId'
+    post:
+      tags: [purchase-orders]
+      operationId: cancelPurchaseOrder
+      summary: Cancela un pedido de compra
+      description: Mientras no se haya recibido nada. Exige `purchase-order:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Pedido cancelado
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /purchase-orders/{purchaseOrderId}/goods-receipts:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseOrderId'
+    post:
+      tags: [purchase-orders]
+      operationId: receivePurchaseOrder
+      summary: Registra una recepción
+      description: |
+        Lo que ha llegado de un pedido enviado. Ninguna línea puede pasar de lo que queda por recibir. Exige
+        `purchase-order:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptInput'
+      responses:
+        '201':
+          description: Recepción creada
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /goods-receipts:
+    get:
+      tags: [goods-receipts]
+      operationId: listGoodsReceipts
+      summary: Lista las recepciones
+      description: De la más reciente a la más antigua. Exige `purchase-order:read` y el módulo `purchasing`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el proveedor.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Página de recepciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceiptPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /goods-receipts/{goodsReceiptId}:
+    parameters:
+      - $ref: '#/components/parameters/GoodsReceiptId'
+    get:
+      tags: [goods-receipts]
+      operationId: getGoodsReceipt
+      summary: Detalle de una recepción
+      description: Exige `purchase-order:read`.
+      responses:
+        '200':
+          description: Recepción
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceipt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /goods-receipts/{goodsReceiptId}/void:
+    parameters:
+      - $ref: '#/components/parameters/GoodsReceiptId'
+    post:
+      tags: [goods-receipts]
+      operationId: voidGoodsReceipt
+      summary: Anula una recepción
+      description: Lo recibido vuelve a estar pendiente en el pedido. Exige `purchase-order:edit`.
+      responses:
+        '200':
+          description: Recepción anulada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceipt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /supplier-invoices:
+    get:
+      tags: [supplier-invoices]
+      operationId: listSupplierInvoices
+      summary: Lista las facturas de proveedor
+      description: |
+        De la más reciente a la más antigua. `q` busca en nuestro número, en el del proveedor o en su nombre. Exige
+        `supplier-invoice:read` y el módulo `purchasing`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Texto a buscar en el número o el proveedor.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: |
+            `all` (por defecto), `draft`, `unpaid`, `paid` o `voided`.
+          schema:
+            type: string
+            enum: [all, draft, unpaid, paid, voided]
+            default: all
+        - name: supplierId
+          in: query
+          description: Solo los de este proveedor.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Página de facturas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoicePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [supplier-invoices]
+      operationId: createSupplierInvoice
+      summary: Crea una factura de proveedor
+      description: |
+        En borrador. El mismo número del mismo proveedor dos veces es un 409 `supplier_invoice.number.duplicate`.
+        Exige `supplier-invoice:edit`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierInvoiceInput'
+      responses:
+        '201':
+          description: Factura creada
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /supplier-invoices/{supplierInvoiceId}:
+    parameters:
+      - $ref: '#/components/parameters/SupplierInvoiceId'
+    get:
+      tags: [supplier-invoices]
+      operationId: getSupplierInvoice
+      summary: Detalle de una factura de proveedor
+      description: Exige `supplier-invoice:read`.
+      responses:
+        '200':
+          description: Factura
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [supplier-invoices]
+      operationId: updateSupplierInvoice
+      summary: Cambia un borrador
+      description: Exige `supplier-invoice:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierInvoiceInput'
+      responses:
+        '200':
+          description: Factura
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [supplier-invoices]
+      operationId: deleteSupplierInvoice
+      summary: Borra un borrador
+      description: Exige `supplier-invoice:edit`.
+      responses:
+        '204':
+          description: Factura borrada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /supplier-invoices/{supplierInvoiceId}/register:
+    parameters:
+      - $ref: '#/components/parameters/SupplierInvoiceId'
+    post:
+      tags: [supplier-invoices]
+      operationId: registerSupplierInvoice
+      summary: Registra la factura
+      description: |
+        Deja de poder cambiarse y se calculan sus vencimientos con su forma de pago. Exige `supplier-invoice:edit` e
+        `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Factura registrada
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /supplier-invoices/{supplierInvoiceId}/void:
+    parameters:
+      - $ref: '#/components/parameters/SupplierInvoiceId'
+    post:
+      tags: [supplier-invoices]
+      operationId: voidSupplierInvoice
+      summary: Anula una factura registrada
+      description: |
+        Para corregir un registro equivocado. Con pagos no se puede (409 `supplier_invoice.paid`): hay que quitarlos
+        antes. Exige `supplier-invoice:edit` e `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Factura anulada
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /supplier-invoices/{supplierInvoiceId}/payments:
+    parameters:
+      - $ref: '#/components/parameters/SupplierInvoiceId'
+    post:
+      tags: [supplier-invoices]
+      operationId: paySupplierInvoice
+      summary: Registra un pago
+      description: Sin pasar de lo pendiente. Exige `supplier-invoice:pay`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoicePaymentInput'
+      responses:
+        '201':
+          description: Pago registrado
+          headers:
+            Location:
+              description: URL del recurso
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /supplier-invoices/{supplierInvoiceId}/payments/{paymentId}:
+    parameters:
+      - $ref: '#/components/parameters/SupplierInvoiceId'
+      - $ref: '#/components/parameters/PaymentId'
+    delete:
+      tags: [supplier-invoices]
+      operationId: removeSupplierInvoicePayment
+      summary: Quita un pago
+      description: Para corregir un pago registrado por error. Exige `supplier-invoice:pay`.
+      responses:
+        '200':
+          description: Factura sin el pago
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierInvoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /search:
     get:
       tags: [search]
@@ -3150,6 +3874,33 @@ components:
         example: '"3"'
 
   parameters:
+    PurchaseOrderId:
+      name: purchaseOrderId
+      in: path
+      required: true
+      description: Identificador del pedido de compra.
+      schema:
+        type: string
+        format: uuid
+
+    GoodsReceiptId:
+      name: goodsReceiptId
+      in: path
+      required: true
+      description: Identificador de la recepción.
+      schema:
+        type: string
+        format: uuid
+
+    SupplierInvoiceId:
+      name: supplierInvoiceId
+      in: path
+      required: true
+      description: Identificador de la factura de proveedor.
+      schema:
+        type: string
+        format: uuid
+
     PriceListId:
       name: priceListId
       in: path
@@ -5599,9 +6350,401 @@ components:
         pageInfo:
           $ref: '#/components/schemas/PageInfo'
 
+    PurchaseOrderStatus:
+      type: string
+      description: |
+        `completed` cuando se ha recibido todo; uno solo de servicios, al enviarlo.
+      enum: [draft, sent, completed, cancelled]
+
+    PurchaseOrderInput:
+      type: object
+      additionalProperties: false
+      required: [supplierId, orderDate, lines]
+      properties:
+        supplierId:
+          description: Empresa marcada como proveedor.
+          type: string
+          format: uuid
+        orderDate:
+          type: string
+          format: date
+        expectedDate:
+          description: Entrega prevista.
+          type: [string, 'null']
+          format: date
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DocumentLineInput'
+
+    PurchaseOrderLine:
+      allOf:
+        - $ref: '#/components/schemas/DocumentLine'
+        - type: object
+          required: [id, needsReceipt, receivedQuantity]
+          properties:
+            id:
+              type: string
+              format: uuid
+            needsReceipt:
+              type: boolean
+              description: Un producto se recibe; un servicio o una línea libre, no.
+            receivedQuantity:
+              $ref: '#/components/schemas/StockQuantity'
+
+    PurchaseOrder:
+      type: object
+      required: [id, number, status, receiptStatus, supplier, orderDate, lines, taxes, totals, goodsReceipts, invoices,
+        createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `PC2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/PurchaseOrderStatus'
+        receiptStatus:
+          $ref: '#/components/schemas/FulfilmentStatus'
+        supplier:
+          $ref: '#/components/schemas/PartyRef'
+        orderDate:
+          type: string
+          format: date
+        expectedDate:
+          type: [string, 'null']
+          format: date
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+        taxes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentTaxLine'
+        totals:
+          $ref: '#/components/schemas/DocumentTotals'
+        goodsReceipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptSummary'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentRef'
+        sentAt:
+          type: [string, 'null']
+          format: date-time
+        sentTo:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PurchaseOrderSummary:
+      type: object
+      required: [id, number, status, receiptStatus, supplier, orderDate, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/PurchaseOrderStatus'
+        receiptStatus:
+          $ref: '#/components/schemas/FulfilmentStatus'
+        supplier:
+          $ref: '#/components/schemas/PartyRef'
+        orderDate:
+          type: string
+          format: date
+        expectedDate:
+          type: [string, 'null']
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+
+    PurchaseOrderPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    PurchaseOrderSendInput:
+      type: object
+      additionalProperties: false
+      properties:
+        byEmail:
+          type: boolean
+          default: true
+        to:
+          description: Sin él, al correo del proveedor.
+          type: [string, 'null']
+          maxLength: 254
+        message:
+          type: [string, 'null']
+          maxLength: 1000
+
+    GoodsReceiptInput:
+      type: object
+      additionalProperties: false
+      required: [receivedOn, lines]
+      properties:
+        receivedOn:
+          type: string
+          format: date
+        supplierReference:
+          description: Número del albarán del proveedor.
+          type: [string, 'null']
+          maxLength: 60
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DeliveryLineInput'
+
+    GoodsReceiptStatus:
+      type: string
+      description: |
+        `voided`, anulada: lo recibido vuelve a estar pendiente.
+      enum: [received, voided]
+
+    GoodsReceipt:
+      type: object
+      required: [id, number, status, supplier, purchaseOrder, receivedOn, lines, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: |
+            `RC2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/GoodsReceiptStatus'
+        supplier:
+          $ref: '#/components/schemas/PartyRef'
+        purchaseOrder:
+          $ref: '#/components/schemas/DocumentRef'
+        receivedOn:
+          type: string
+          format: date
+        supplierReference:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryNoteLine'
+        createdAt:
+          type: string
+          format: date-time
+
+    GoodsReceiptSummary:
+      type: object
+      required: [id, number, status, supplier, purchaseOrder, receivedOn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/GoodsReceiptStatus'
+        supplier:
+          $ref: '#/components/schemas/PartyRef'
+        purchaseOrder:
+          $ref: '#/components/schemas/DocumentRef'
+        receivedOn:
+          type: string
+          format: date
+
+    GoodsReceiptPage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
+    SupplierInvoiceStatus:
+      type: string
+      description: |
+        `registered`, registrada: ya no cambia y cuenta como deuda.
+      enum: [draft, registered, voided]
+
+    SupplierInvoiceInput:
+      type: object
+      additionalProperties: false
+      required: [supplierId, supplierNumber, issueDate, lines]
+      properties:
+        supplierId:
+          type: string
+          format: uuid
+        supplierNumber:
+          description: El número que trae la factura.
+          type: string
+          minLength: 1
+          maxLength: 60
+        issueDate:
+          type: string
+          format: date
+        purchaseOrderId:
+          description: Pedido de compra del que viene.
+          type: [string, 'null']
+          format: uuid
+        paymentMethodId:
+          description: Sin ella, la de la empresa o la que haya por defecto.
+          type: [string, 'null']
+          format: uuid
+        withholdingTaxTypeId:
+          description: Retención, como el IRPF de un profesional o un alquiler.
+          type: [string, 'null']
+          format: uuid
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DocumentLineInput'
+
+    SupplierInvoice:
+      type: object
+      required: [id, number, status, supplier, supplierNumber, issueDate, lines, taxes, totals, paymentStatus, overdue,
+        dues, payments, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: Nuestro número de registro, `FP2026-00001`.
+          type: string
+        status:
+          $ref: '#/components/schemas/SupplierInvoiceStatus'
+        supplier:
+          $ref: '#/components/schemas/PartyRef'
+        supplierNumber:
+          type: string
+        issueDate:
+          type: string
+          format: date
+        purchaseOrder:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentRef'
+            - type: 'null'
+        paymentMethodId:
+          type: [string, 'null']
+          format: uuid
+        withholdingTaxTypeId:
+          type: [string, 'null']
+          format: uuid
+        notes:
+          type: [string, 'null']
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentLine'
+        taxes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentTaxLine'
+        totals:
+          $ref: '#/components/schemas/InvoiceTotals'
+        paymentStatus:
+          $ref: '#/components/schemas/InvoicePaymentStatus'
+        overdue:
+          type: boolean
+        dues:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentDue'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoicePayment'
+        registeredAt:
+          type: [string, 'null']
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SupplierInvoiceSummary:
+      type: object
+      required: [id, number, status, supplier, supplierNumber, issueDate, total, outstanding, paymentStatus, overdue]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/SupplierInvoiceStatus'
+        supplier:
+          $ref: '#/components/schemas/PartyRef'
+        supplierNumber:
+          type: string
+        issueDate:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+        paymentStatus:
+          $ref: '#/components/schemas/InvoicePaymentStatus'
+        overdue:
+          type: boolean
+        nextDueDate:
+          type: [string, 'null']
+          format: date
+
+    SupplierInvoicePage:
+      type: object
+      required: [items, pageInfo]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierInvoiceSummary'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+
     SearchKind:
       type: string
-      enum: [company, contact, opportunity, quote, sales_order, invoice]
+      enum: [company, contact, opportunity, quote, sales_order, invoice, purchase_order, supplier_invoice]
 
     SearchHit:
       type: object
@@ -5644,8 +6787,9 @@ components:
         permissions: [company:read, company:edit, product:read, product:edit, settings:read, settings:edit,
           invoice:read, invoice:edit, invoice:issue, invoice:send, invoice:collect, user:read,
           quote:read, quote:edit, sales-order:read, sales-order:edit,
+          purchase-order:read, purchase-order:edit, supplier-invoice:read, supplier-invoice:edit, supplier-invoice:pay,
           opportunity:read, opportunity:edit, activity:read, activity:edit]
-        modules: [crm, sales, invoicing]
+        modules: [crm, sales, invoicing, purchasing]
     CompanyAcme:
       value:
         id: 0b6f1c3e-9a43-4d0e-8f1e-7f6a2b1c9d10

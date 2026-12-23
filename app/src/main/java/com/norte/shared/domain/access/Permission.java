@@ -41,6 +41,16 @@ public enum Permission {
 	INVOICE_SEND("invoice:send", BusinessModule.INVOICING),
 	/** Registrar cobros. */
 	INVOICE_COLLECT("invoice:collect", BusinessModule.INVOICING),
+
+	PURCHASE_ORDER_READ("purchase-order:read", BusinessModule.PURCHASING),
+	/** Crear, cambiar, enviar y recibir pedidos de compra. */
+	PURCHASE_ORDER_EDIT("purchase-order:edit", BusinessModule.PURCHASING),
+	SUPPLIER_INVOICE_READ("supplier-invoice:read", BusinessModule.PURCHASING),
+	/** Crear, registrar y anular facturas de proveedor. */
+	SUPPLIER_INVOICE_EDIT("supplier-invoice:edit", BusinessModule.PURCHASING),
+	/** Registrar pagos. */
+	SUPPLIER_INVOICE_PAY("supplier-invoice:pay", BusinessModule.PURCHASING),
+
 	OPPORTUNITY_READ("opportunity:read", BusinessModule.CRM),
 	/** Crear, editar, mover por el embudo, ganar, perder y reabrir. */
 	OPPORTUNITY_EDIT("opportunity:edit", BusinessModule.CRM),
