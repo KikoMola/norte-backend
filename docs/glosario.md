@@ -24,6 +24,7 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Razón social | Legal name | En el contrato, `name`. |
 | Dirección | Address | |
 | Producto, familia, tarifa | Product, product family, price list | |
+| Regla de tarifa | Price list rule | Precio o descuento de un producto o de una familia. |
 
 ## CRM
 
@@ -40,6 +41,10 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Presupuesto | Quote |
 | Pedido de venta | Sales order |
 | Albarán | Delivery note |
+| Anular (un albarán, una recepción) | Void |
+| Caducado (presupuesto) | Expired |
+| Pendiente de entregar, de facturar | To deliver, to invoice |
+| Contador de documentos | Document counter |
 | Factura | Invoice |
 | Factura rectificativa | Corrective invoice |
 | Borrador | Draft |
@@ -51,6 +56,7 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Retención de IRPF | Withholding tax |
 | Forma de pago | Payment terms |
 | Vencimiento | Due item |
+| De cobro, de pago | Receivable, payable |
 | Cobro, pago | Payment received, payment made |
 | Importe | Amount (`Money`) |
 
@@ -59,9 +65,13 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Español (interfaz) | Inglés (código) |
 | --- | --- |
 | Remesa | Direct debit batch |
+| Mandato SEPA | Direct debit mandate |
+| Cuenta bancaria, extracto, apunte | Bank account, bank statement, bank transaction |
 | Conciliación bancaria | Bank reconciliation |
+| Previsión de caja | Cash forecast |
 | Pedido de compra, recepción | Purchase order, goods receipt |
 | Factura de proveedor | Supplier invoice |
+| Registrar (una factura de proveedor) | Register |
 
 ## Inventario
 
@@ -69,6 +79,8 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | --- | --- |
 | Almacén, movimiento, saldo | Warehouse, stock movement, stock balance |
 | Reserva | Stock reservation |
+| Regularización de stock, traspaso | Stock adjustment, stock transfer |
+| En almacén, disponible | On hand, available |
 
 ## Contabilidad
 
@@ -79,5 +91,7 @@ nuevo, **se añade aquí antes de usarlo** en el código, la API o los eventos.
 | Debe, haber | Debit, credit |
 | Libro diario, libro mayor | Journal, general ledger |
 | Sumas y saldos | Trial balance |
+| Asiento de regularización, cierre, apertura | Regularization, closing, opening entry |
+| Contraasiento | Reversal |
 | Cierre de periodo, cierre de ejercicio | Period close, year-end close |
 | Ejercicio fiscal | Fiscal year |
