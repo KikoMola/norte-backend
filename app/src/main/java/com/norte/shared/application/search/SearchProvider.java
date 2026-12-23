@@ -11,7 +11,7 @@ import com.norte.shared.domain.access.TenantAccess;
  */
 public interface SearchProvider {
 
-	/** Orden en los resultados: empresas, contactos, oportunidades, facturas. */
+	/** Orden en los resultados: empresas, contactos, oportunidades, presupuestos, pedidos, facturas. */
 	int order();
 
 	/** Si el usuario puede ver estos resultados: el módulo contratado y el permiso de lectura. */
@@ -21,7 +21,8 @@ public interface SearchProvider {
 	List<Hit> search(String query, int limit);
 
 	/**
-	 * @param kind {@code company}, {@code contact}, {@code opportunity} o {@code invoice}
+	 * @param kind {@code company}, {@code contact}, {@code opportunity}, {@code quote},
+	 * {@code sales_order} o {@code invoice}
 	 * @param detail dato secundario ya legible, o {@code null}
 	 * @param companyId empresa de un contacto, o {@code null}
 	 */

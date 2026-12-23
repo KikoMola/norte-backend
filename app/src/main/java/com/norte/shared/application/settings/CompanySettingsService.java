@@ -3,6 +3,7 @@ package com.norte.shared.application.settings;
 import java.net.URI;
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -58,6 +59,12 @@ public class CompanySettingsService {
 		return settings.findById(TenantContext.requireTenantId())
 			// Solo pasa con un tenant dado de alta antes del paso 1.9: repetir el alta los crea.
 			.orElseThrow(() -> new NotFoundException("settings.not_found", "La empresa aún no tiene ajustes"));
+	}
+
+	/** Hoy en la zona horaria de la empresa: decide qué está vencido o caducado. */
+	@Transactional(readOnly = true)
+	public LocalDate today() {
+		return LocalDate.now(clock.withZone(ZoneId.of(current().details().timeZone())));
 	}
 
 	/**

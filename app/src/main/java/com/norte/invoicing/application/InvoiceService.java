@@ -10,32 +10,31 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.norte.invoicing.InvoiceDraftDeleted;
 import com.norte.invoicing.InvoiceIssued;
 import com.norte.invoicing.domain.Invoice;
 import com.norte.invoicing.domain.Invoice.Customer;
 import com.norte.invoicing.domain.Invoice.Draft;
 import com.norte.invoicing.domain.Invoice.Issue;
-import com.norte.shared.domain.pricing.DocumentCalculator;
 import com.norte.invoicing.domain.InvoiceEvent;
 import com.norte.invoicing.domain.InvoiceEventRepository;
-import com.norte.shared.domain.pricing.LineData;
 import com.norte.invoicing.domain.InvoiceNumbering;
 import com.norte.invoicing.domain.InvoicePayment;
 import com.norte.invoicing.domain.InvoicePaymentRepository;
 import com.norte.invoicing.domain.InvoiceRepository;
 import com.norte.invoicing.domain.InvoiceSeries;
 import com.norte.invoicing.domain.InvoiceSeriesRepository;
-import com.norte.shared.domain.error.ConflictException;
 import com.norte.parties.Customers;
 import com.norte.shared.application.CurrentUser;
 import com.norte.shared.application.TenantContext;
+import com.norte.shared.application.documents.DocumentLists;
 import com.norte.shared.application.documents.DocumentPdf;
 import com.norte.shared.application.files.FilePath;
 import com.norte.shared.application.files.FileStorage;
@@ -48,16 +47,17 @@ import com.norte.shared.application.settings.CompanySettingsService;
 import com.norte.shared.application.tax.TaxTypeService;
 import com.norte.shared.application.validation.Violations;
 import com.norte.shared.domain.Money;
+import com.norte.shared.domain.error.ConflictException;
 import com.norte.shared.domain.error.NotFoundException;
 import com.norte.shared.domain.error.StaleVersionException;
 import com.norte.shared.domain.error.ValidationException;
-import com.norte.shared.domain.payment.PaymentTerms;
 import com.norte.shared.domain.payment.PaymentTerms.Due;
+import com.norte.shared.domain.pricing.DocumentCalculator;
+import com.norte.shared.domain.pricing.LineData;
 import com.norte.shared.domain.tax.TaxType;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.ScrollPosition;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Window;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -68,10 +68,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class InvoiceService {
-
-	/** Por fecha y, el mismo día, la última creada primero; el id desempata para que el cursor sea estable. */
-	public static final Sort ORDER = Sort.by(Sort.Order.desc("issueDate"), Sort.Order.desc("createdAt"),
-			Sort.Order.desc("id"));
 
 	private final InvoiceRepository invoices;
 
@@ -131,13 +127,8 @@ public class InvoiceService {
 	@Transactional(readOnly = true)
 	public Window<Invoice> list(Status status, String query, int limit, ScrollPosition position) {
 		Specification<Invoice> spec = status.matching();
-		if (query != null && !query.isBlank()) {
-			String text = "%" + query.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%")
-				.replace("_", "\\_") + "%";
-			spec = spec.and((root, criteria, cb) -> cb.or(cb.like(cb.lower(root.get("fullNumber")), text, '\\'),
-					cb.like(cb.lower(root.get("customerName")), text, '\\')));
-		}
-		Window<Invoice> window = invoices.findBy(spec, q -> q.sortBy(ORDER).limit(limit).scroll(position));
+		spec = spec.and(DocumentLists.containing(query, "fullNumber", "customerName"));
+		Window<Invoice> window = invoices.findBy(spec, q -> q.sortBy(DocumentLists.ORDER).limit(limit).scroll(position));
 		// Los vencimientos se cargan aquí: el listado calcula fuera de la transacción si están vencidas.
 		window.forEach(Invoice::dues);
 		return window;
@@ -224,6 +215,7 @@ public class InvoiceService {
 		Invoice invoice = find(id);
 		requireDraft(invoice);
 		invoices.delete(invoice);
+		publisher.publishEvent(new InvoiceDraftDeleted(invoice.tenantId(), invoice.id()));
 	}
 
 	// --- Emisión ---
@@ -463,7 +455,7 @@ public class InvoiceService {
 	/** Hoy en la zona horaria de la empresa (ajustes, paso 1.9): decide si una factura está vencida. */
 	@Transactional(readOnly = true)
 	public LocalDate today() {
-		return LocalDate.now(clock.withZone(zone()));
+		return settings.today();
 	}
 
 	ZoneId zone() {
