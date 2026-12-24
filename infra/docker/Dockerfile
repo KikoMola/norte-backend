@@ -23,6 +23,9 @@ ARG MODULE
 ARG PORT=8081
 LABEL org.opencontainers.image.source="https://github.com/KikoMola/norte-backend" \
       org.opencontainers.image.title="norte-${MODULE}"
+# APK_REFRESH cambia en cada build de CI para que la caché de Docker no reutilice un apk upgrade antiguo.
+ARG APK_REFRESH=local
+RUN apk upgrade --no-cache
 RUN addgroup -S norte && adduser -S -G norte -H -h /app norte
 WORKDIR /app
 COPY --from=build --chown=norte:norte /extracted/dependencies/ ./
