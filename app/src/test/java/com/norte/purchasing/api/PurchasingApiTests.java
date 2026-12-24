@@ -47,7 +47,7 @@ class PurchasingApiTests extends ApiTest {
 			.andExpect(jsonPath("$.lines[0].receivedQuantity").value("60"));
 		actAs("/purchase-orders/" + id + "/cancel", 4).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("purchase_order.in_progress"));
-		getAs("/search?q=PC2026").andExpect(jsonPath("$.items[0].kind").value("purchase_order"));
+		getAs("/search?q=PC2026").andExpect(jsonPath("$.documents[0].kind").value("purchase_order"));
 	}
 
 	@Test

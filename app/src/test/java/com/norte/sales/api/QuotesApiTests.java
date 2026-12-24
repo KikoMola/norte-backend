@@ -92,7 +92,8 @@ class QuotesApiTests extends ApiTest {
 		getAs("/quotes?status=rejected").andExpect(jsonPath("$.items[*].id").value(contains(lost)));
 		getAs("/quotes?status=all&q=turia&limit=1").andExpect(jsonPath("$.items", hasSize(1)))
 			.andExpect(jsonPath("$.pageInfo.hasNext").value(true));
-		getAs("/search?q=P2026").andExpect(jsonPath("$.items[0].kind").value("quote"));
+		getAs("/search?q=P2026").andExpect(jsonPath("$.items", hasSize(0)))
+			.andExpect(jsonPath("$.documents[0].kind").value("quote"));
 	}
 
 	@Test
