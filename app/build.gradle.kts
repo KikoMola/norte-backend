@@ -16,6 +16,8 @@ repositories {
 	mavenCentral()
 }
 
+// CVE-2026-118028 (crítica). Quitar cuando Spring Boot traiga esta versión o una posterior.
+extra["tomcat.version"] = "11.0.29"
 extra["springModulithVersion"] = "2.2.0"
 
 val archunitVersion = "1.5.1"

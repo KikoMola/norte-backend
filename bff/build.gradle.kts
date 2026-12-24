@@ -15,6 +15,8 @@ repositories {
 	mavenCentral()
 }
 
+// CVE-2026-118028 (crítica). Quitar cuando Spring Boot traiga esta versión o una posterior.
+extra["tomcat.version"] = "11.0.29"
 extra["springCloudVersion"] = "2026.0.0"
 
 dependencies {
