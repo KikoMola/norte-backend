@@ -5287,7 +5287,8 @@ paths:
       summary: Busca en todo
       description: |
         Para la paleta de comandos (Ctrl+K): empresas (nombre o NIF), contactos (nombre o correo), oportunidades
-        (título) y facturas (número o cliente), hasta `limit` de cada tipo. Solo de lo que el usuario puede ver: sin el
+        (título) y facturas (número o cliente) en `items`; presupuestos, pedidos y facturas de proveedor en `documents`.
+        Hasta `limit` de cada tipo. Solo de lo que el usuario puede ver: sin el
         módulo o el permiso de un tipo, ese tipo no aparece. Exige `company:read`.
       parameters:
         - name: q
@@ -5309,7 +5310,7 @@ paths:
             default: 5
       responses:
         '200':
-          description: Resultados, agrupados por tipo en el orden empresas, contactos, oportunidades y facturas
+          description: Resultados de cada lista, agrupados por tipo
           content:
             application/json:
               schema:
@@ -9304,7 +9305,7 @@ components:
 
     SearchKind:
       type: string
-      enum: [company, contact, opportunity, quote, sales_order, invoice, purchase_order, supplier_invoice]
+      enum: [company, contact, opportunity, invoice]
 
     SearchHit:
       type: object
@@ -9326,6 +9327,26 @@ components:
           format: uuid
           description: Empresa de un contacto, para abrir su ficha.
 
+    DocumentHitKind:
+      type: string
+      enum: [quote, sales_order, purchase_order, supplier_invoice]
+
+    DocumentHit:
+      type: object
+      required: [kind, id, title]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentHitKind'
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: Número.
+        detail:
+          type: [string, 'null']
+          description: Cliente o proveedor.
+
     SearchResults:
       type: object
       required: [items]
@@ -9334,6 +9355,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SearchHit'
+        documents:
+          type: array
+          description: |
+            Documentos de venta y de compra. Van aparte para que un cliente anterior no reciba en `items` clases que no
+            conoce.
+          items:
+            $ref: '#/components/schemas/DocumentHit'
 
   examples:
     MeAna:
